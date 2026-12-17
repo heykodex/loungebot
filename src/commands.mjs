@@ -1,0 +1,193 @@
+/** Slash command definitions (registered with Discord) and their handlers. */
+import { UserError, randomId, parseModlogId, modlogUrl, RECORD_ID } from './util.mjs';
+import { formatDuration } from './duration.mjs';
+import { assertCan, rankOf, RANKS, RANK_NAMES } from './permissions.mjs';
+import { issue, edit, addNote, editNote, getRecord } from './moderation.mjs';
+import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
+
+const SUB = 1, STRING = 3, INTEGER = 4, BOOLEAN = 5, USER = 6, ROLE = 8, ATTACHMENT = 11;
+const opt = (type, name, description, required = false, extra = {}) => ({ type, name, description, required, ...extra });
+const evidence = [
+  opt(ATTACHMENT, 'evidence-img1', 'Screenshot (PNG, JPEG, GIF or WebP, up to 4 MB)'),
+  opt(ATTACHMENT, 'evidence-img2', 'Second screenshot'),
+  opt(STRING, 'evidence-link', 'Link to evidence', false, { max_length: 1000 }),
+];
+const reason = required => opt(STRING, 'reason', 'Shown to the member', required, { max_length: 1000 });
+const issuing = (name, description, duration) => ({
+  name, description,
+  options: [opt(USER, 'user', 'Member', true), reason(true), ...(duration ? [opt(STRING, 'duration', duration, true, { max_length: 20 })] : []), ...evidence],
+});
+const editing = action => ({
+  type: SUB, name: action, description: `Edit a ${action}`,
+  options: [
+    opt(STRING, 'modlog', 'Modlog ID or link', true),
+    reason(false),
+    ...(action === 'warn' ? [] : [opt(STRING, 'duration', `New total length from when it was issued, e.g. 3d${action === 'ban' ? ' or perm' : ''}`, false, { max_length: 20 })]),
+    ...evidence,
+    opt(INTEGER, 'remove-evidence', 'Number of the evidence item to remove', false, { min_value: 1 }),
+    opt(BOOLEAN, 'revoke', action === 'ban' ? 'Unban now' : action === 'mute' ? 'Unmute now' : 'Withdraw this warning'),
+    opt(STRING, 'note', 'Add an internal staff note to this record', false, { max_length: 2000 }),
+    opt(STRING, 'edit-reason', 'Why you are editing', false, { max_length: 500 }),
+  ],
+});
+const rankOption = opt(STRING, 'rank', 'Staff rank', true, { choices: Object.keys(RANKS).map(r => ({ name: RANK_NAMES[RANKS[r]], value: r })) });
+
+export const COMMANDS = [
+  issuing('warn', 'Warn a member'),
+  issuing('mute', 'Time out a member', 'e.g. 1h, 12h, 3d, 7d'),
+  issuing('ban', 'Ban a member', 'e.g. 3d, 30d or perm'),
+  { name: 'note', description: 'Add an internal staff note', options: [
+    opt(STRING, 'text', 'Only staff can see this', true, { max_length: 2000 }),
+    opt(USER, 'user', 'Who it is about'),
+    opt(STRING, 'modlog', 'Attach to a modlog'),
+  ] },
+  { name: 'edit', description: 'Edit a moderation record or note', options: [
+    editing('mute'), editing('ban'), editing('warn'),
+    { type: SUB, name: 'note', description: 'Edit a staff note', options: [
+      opt(STRING, 'id', 'Note ID', true), opt(STRING, 'text', 'New text', true, { max_length: 2000 }), opt(STRING, 'edit-reason', 'Why you are editing', false, { max_length: 500 }),
+    ] },
+  ] },
+  { name: 'modlogs', description: 'View a member’s moderation history (staff only)', options: [opt(USER, 'user', 'Member', true)] },
+  { name: 'staff', description: 'Manage LoungeBot staff ranks', options: [
+    { type: SUB, name: 'set', description: 'Give a role or user a rank', options: [rankOption, opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
+    { type: SUB, name: 'remove', description: 'Remove a rank from a role or user', options: [opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
+    { type: SUB, name: 'list', description: 'Show configured ranks' },
+  ] },
+].map(command => ({ ...command, contexts: [0], integration_types: [0] }));
+
+const options = list => Object.fromEntries((list ?? []).map(o => [o.name, o.value]));
+
+export async function actorFrom(ctx, interaction) {
+  const { user, roles } = interaction.member;
+  return { id: user.id, username: user.username, rank: await rankOf(ctx.db, ctx.config, user.id, roles) };
+}
+
+function targetFrom(interaction, id) {
+  const user = interaction.data.resolved?.users?.[id];
+  if (!user) throw new UserError('I couldn’t read that user. Try again.');
+  return { id, username: user.username, avatar: user.avatar, bot: !!user.bot };
+}
+
+const attachmentsFrom = (interaction, o) =>
+  [o['evidence-img1'], o['evidence-img2']].filter(Boolean).map(id => interaction.data.resolved?.attachments?.[id]).filter(Boolean);
+
+export const PAGE_SIZE = 5;
+export async function historyPage(ctx, actor, targetId, page) {
+  assertCan(actor.rank, 'view');
+  const now = ctx.now();
+  const counted = await ctx.db.one(
+    `SELECT (SELECT COUNT(*) FROM moderation_records WHERE target_discord_id=?1 AND status NOT IN ('pending','failed'))
+          + (SELECT COUNT(*) FROM moderation_notes WHERE target_discord_id=?1) AS total`, [targetId]);
+  const total = Number(counted.total);
+  if (!total) return simple('Modlogs', `<@${targetId}> has a clean record. No modlogs or notes.`, COLORS.ok);
+  const pages = Math.ceil(total / PAGE_SIZE);
+  page = Math.min(Math.max(0, page), pages - 1);
+  const rows = await ctx.db.all(
+    `SELECT 'record' AS type, id, action, status, reason AS body, issued_at AS at, expires_at, duration_seconds, moderator_discord_id AS staff, record_id
+       FROM (SELECT *, NULL AS record_id FROM moderation_records WHERE target_discord_id=?1 AND status NOT IN ('pending','failed'))
+     UNION ALL
+     SELECT 'note', id, NULL, NULL, body, created_at, NULL, NULL, author_discord_id, record_id FROM moderation_notes WHERE target_discord_id=?1
+     ORDER BY at DESC, id LIMIT ?2 OFFSET ?3`, [targetId, PAGE_SIZE, page * PAGE_SIZE]);
+
+  const fields = rows.map(row => {
+    if (row.type === 'note') return {
+      name: '📝 STAFF NOTE (internal)',
+      value: clip(`${clip(escapeMd(row.body), 500)}\nBy <@${row.staff}> · <t:${row.at}:d>\nNote ID \`${row.id}\`${row.record_id ? ` · [linked modlog](${modlogUrl(ctx.config, row.record_id)})` : ''}`, 1024),
+    };
+    const status = row.status === 'active' && row.expires_at && row.expires_at <= now ? 'expired' : row.status;
+    const length = row.action === 'warn' ? '' : ` · ${formatDuration(row.duration_seconds, row.action)}`;
+    return {
+      name: `${ACTION_LABEL[row.action]} · ${status.toUpperCase()}${length}`,
+      value: clip(`${clip(escapeMd(row.body), 500)}\nBy <@${row.staff}> · <t:${row.at}:f>\n[View modlog](${modlogUrl(ctx.config, row.id)}) · \`${row.id}\``, 1024),
+    };
+  });
+  const button = (label, to, disabled) => ({ type: 2, style: 2, label, custom_id: `ml:${targetId}:${to}:${label[0]}`, disabled });
+  return {
+    ...simple('Moderation history', `<@${targetId}> · ${total} ${total === 1 ? 'entry' : 'entries'}`, COLORS.info, { fields, footer: { text: `Page ${page + 1} of ${pages} · Staff only` } }),
+    components: pages > 1 ? [{ type: 1, components: [button('Previous', page - 1, page === 0), button('Next', page + 1, page === pages - 1)] }] : [],
+  };
+}
+
+async function staffCommand(ctx, actor, interaction) {
+  assertCan(actor.rank, 'staff.manage');
+  const sub = interaction.data.options[0], o = options(sub.options);
+  if (sub.name === 'list') {
+    const rows = await ctx.db.all('SELECT * FROM staff_permissions ORDER BY rank, subject_type');
+    const lines = rows.map(r => `${r.subject_type === 'role' ? `<@&${r.subject_id}>` : `<@${r.subject_id}>`} — ${RANK_NAMES[RANKS[r.rank]]}`);
+    return simple('Staff ranks', clip(lines.join('\n') || 'No ranks configured yet.', 4000));
+  }
+  if (!!o.role === !!o.user) throw new UserError('Choose exactly one of `role` or `user`.');
+  const [type, id] = o.role ? ['role', o.role] : ['user', o.user];
+  if (type === 'role' && id === ctx.config.guildId) throw new UserError('`@everyone` can’t be a staff role.');
+  const now = ctx.now();
+  const change = sub.name === 'set'
+    ? [`INSERT INTO staff_permissions (subject_type, subject_id, rank, added_by, created_at) VALUES (?,?,?,?,?)
+        ON CONFLICT (subject_type, subject_id) DO UPDATE SET rank=excluded.rank, added_by=excluded.added_by`, [type, id, o.rank, actor.id, now]]
+    : ['DELETE FROM staff_permissions WHERE subject_type=? AND subject_id=?', [type, id]];
+  await ctx.db.batch([change, ['INSERT INTO audit_log (actor_discord_id, action, subject_id, detail, created_at) VALUES (?,?,?,?,?)', [actor.id, `staff.${sub.name}`, id, o.rank ?? null, now]]]);
+  return simple('Staff ranks updated', `${type === 'role' ? `<@&${id}>` : `<@${id}>`} ${sub.name === 'set' ? `is now **${RANK_NAMES[RANKS[o.rank]]}**.` : 'no longer has a rank.'}`, COLORS.ok);
+}
+
+/** Runs a slash command and returns the (ephemeral) reply. */
+export async function runCommand(ctx, interaction) {
+  const actor = await actorFrom(ctx, interaction);
+  const { name } = interaction.data;
+  const o = options(interaction.data.options);
+
+  if (name === 'warn' || name === 'mute' || name === 'ban') {
+    const { record, dm } = await issue(ctx, {
+      action: name, actor, target: targetFrom(interaction, o.user), reason: o.reason, duration: o.duration,
+      attachments: attachmentsFrom(interaction, o), link: o['evidence-link'],
+    });
+    const title = { warn: '✅ Warning issued', mute: '✅ Member muted', ban: '✅ Member banned' }[name];
+    return confirmation(ctx.config, record, title, dm);
+  }
+
+  if (name === 'note') {
+    assertCan(actor.rank, 'note');
+    const recordId = o.modlog ? parseModlogId(o.modlog) : null;
+    if (!o.user && !recordId) {
+      const pending = randomId();
+      await ctx.db.exec('INSERT INTO pending_notes (id, author_discord_id, body, expires_at) VALUES (?,?,?,?)', [pending, actor.id, o.text, ctx.now() + 600]);
+      return { ...simple('Who is this note about?', 'Pick the member below. The note is saved once you choose.'), components: [{ type: 1, components: [{ type: 5, custom_id: `note:${pending}`, placeholder: 'Select a member' }] }] };
+    }
+    const saved = await addNote(ctx, { actor, targetId: o.user, recordId, body: o.text });
+    return noteSaved(saved);
+  }
+
+  if (name === 'edit') {
+    const sub = interaction.data.options[0], e = options(sub.options);
+    if (sub.name === 'note') {
+      const id = String(e.id).trim().toLowerCase();
+      if (!RECORD_ID.test(id)) throw new UserError('That isn’t a note ID.');
+      await editNote(ctx, { actor, id, body: e.text, editReason: e['edit-reason'] });
+      return simple('✅ Note updated', 'The previous text is kept in the edit history.', COLORS.ok);
+    }
+    const { record, dm } = await edit(ctx, {
+      action: sub.name, actor, id: parseModlogId(e.modlog), reason: e.reason, duration: e.duration,
+      attachments: attachmentsFrom(interaction, e), link: e['evidence-link'],
+      removeEvidence: e['remove-evidence'], revoke: e.revoke, note: e.note, editReason: e['edit-reason'],
+    });
+    return confirmation(ctx.config, record, '✅ Modlog updated', dm);
+  }
+
+  if (name === 'modlogs') return historyPage(ctx, actor, targetFrom(interaction, o.user).id, 0);
+  if (name === 'staff') return staffCommand(ctx, actor, interaction);
+  throw new UserError('Unknown command.');
+}
+
+const noteSaved = ({ id, targetId }) => simple('📝 Note saved', `Staff-only note about <@${targetId}>.\nNote ID \`${id}\``, COLORS.note);
+
+/** Buttons and menus. Permission is re-checked on every press. */
+export async function runComponent(ctx, interaction) {
+  const actor = await actorFrom(ctx, interaction);
+  const [kind, a, b] = interaction.data.custom_id.split(':');
+  if (kind === 'ml' && /^\d+$/.test(a)) return historyPage(ctx, actor, a, Number(b) || 0);
+  if (kind === 'note') {
+    assertCan(actor.rank, 'note');
+    const pending = await ctx.db.one('DELETE FROM pending_notes WHERE id=? AND author_discord_id=? AND expires_at>=? RETURNING body', [a, actor.id, ctx.now()]);
+    if (!pending) throw new UserError('That note prompt has expired. Run `/note` again.');
+    return noteSaved(await addNote(ctx, { actor, targetId: interaction.data.values[0], body: pending.body }));
+  }
+  throw new UserError('That button is no longer valid.');
+}

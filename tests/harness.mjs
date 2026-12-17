@@ -1,0 +1,124 @@
+// A real libSQL database and the real bot, with Discord simulated at the HTTP boundary.
+import { createClient } from '@libsql/client';
+import { mkdtempSync, readFileSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createApp } from '../src/app.mjs';
+
+const root = new URL('..', import.meta.url).pathname;
+export const GUILD = '900000000000000001', APP = '900000000000000002', SITE = 'https://devlounge.gg', BOT = 'https://loungebot.example';
+export const USERS = {
+  owner: ['100000000000000001', 'owner'], boss: ['100000000000000002', 'boss'], mod: ['100000000000000003', 'mira'],
+  senior: ['100000000000000004', 'sam'], troll: ['100000000000000005', 'troll'], other: ['100000000000000006', 'other'],
+};
+export const ROLES = { mod: '800000000000000001', senior: '800000000000000002' };
+export const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+export async function setup() {
+  const dir = mkdtempSync(join(tmpdir(), 'lounge-'));
+  const url = `file:${join(dir, 'db.sqlite')}`;
+  const client = createClient({ url });
+  for (const file of readdirSync(join(root, 'migrations')).sort()) await client.executeMultiple(readFileSync(join(root, 'migrations', file), 'utf8'));
+
+  const keys = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const publicKey = Buffer.from(await crypto.subtle.exportKey('raw', keys.publicKey)).toString('hex');
+
+  const discord = {
+    calls: [], dms: [], replies: [], channel: [], closedDms: new Set(), failures: new Map(),
+    members: new Map(Object.entries({ owner: [], boss: [], mod: [ROLES.mod], senior: [ROLES.senior], troll: [], other: [] }).map(([k, roles]) => [USERS[k][0], roles])),
+    timeouts: new Map(), bans: new Set(), files: new Map(),
+    did: (method, pattern) => discord.calls.filter(c => c.method === method && pattern.test(c.path)),
+  };
+  const reply = (body, status = 200) => status === 204 ? new Response(null, { status }) : Response.json(body, { status });
+
+  async function fetcher(input, init = {}) {
+    const target = new URL(input), method = init.method ?? 'GET';
+    if (target.hostname === 'cdn.discordapp.com') {
+      const file = discord.files.get(target.pathname);
+      return file ? new Response(file) : new Response('gone', { status: 404 });
+    }
+    const path = target.pathname.replace('/api/v10', '');
+    const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+    discord.calls.push({ method, path, body });
+    for (const [key, failure] of discord.failures) if (`${method} ${path}`.startsWith(key)) return reply({ code: failure.code, message: 'nope', retry_after: failure.retry }, failure.status);
+    let m;
+    if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)$/))) {
+      if (!discord.members.has(m[1])) return reply({ code: 10007 }, 404);
+      if (method === 'PATCH') discord.timeouts.set(m[1], body.communication_disabled_until);
+      return reply({ roles: discord.members.get(m[1]) });
+    }
+    if (/^\/guilds\/\d+$/.test(path)) return reply({ owner_id: USERS.owner[0] });
+    if ((m = path.match(/^\/guilds\/\d+\/bans\/(\d+)$/))) {
+      if (method === 'PUT') { discord.bans.add(m[1]); discord.members.delete(m[1]); } else discord.bans.delete(m[1]);
+      return reply(null, 204);
+    }
+    if (path === '/users/@me/channels') return reply({ id: `dm-${body.recipient_id}` });
+    if ((m = path.match(/^\/channels\/dm-(\d+)\/messages$/))) {
+      if (discord.closedDms.has(m[1])) return reply({ code: 50007 }, 403);
+      discord.dms.push({ to: m[1], ...body });
+      return reply({ id: '1' });
+    }
+    if (path.startsWith('/channels/')) { discord.channel.push(body); return reply({ id: '1' }); }
+    if (path.startsWith('/webhooks/')) { discord.replies.push(body); return reply({}); }
+    throw new Error(`Unhandled Discord call: ${method} ${path}`);
+  }
+
+  let clock = Math.floor(Date.now() / 1000);
+  const env = {
+    DISCORD_APP_ID: APP, DISCORD_PUBLIC_KEY: publicKey, DISCORD_BOT_TOKEN: 'bot-secret', DISCORD_GUILD_ID: GUILD,
+    TURSO_DATABASE_URL: url, SITE_URL: SITE, MANAGEMENT_USER_IDS: USERS.boss[0],
+  };
+  const app = createApp({ createClient: () => client, fetcher, now: () => clock, sleep: async () => {} });
+  const pending = [];
+  const execution = { waitUntil: p => pending.push(p) };
+  const settle = async () => { while (pending.length) await pending.shift(); };
+
+  await client.batch([
+    { sql: "INSERT INTO staff_permissions VALUES ('role',?,'moderator','test',0)", args: [ROLES.mod] },
+    { sql: "INSERT INTO staff_permissions VALUES ('role',?,'senior','test',0)", args: [ROLES.senior] },
+  ], 'write');
+
+  const user = key => ({ id: USERS[key][0], username: USERS[key][1], avatar: null });
+  let counter = 1;
+  async function signed(payload, { timestamp = String(clock), tamper = false } = {}) {
+    const body = JSON.stringify(payload);
+    const signature = Buffer.from(await crypto.subtle.sign('Ed25519', keys.privateKey, new TextEncoder().encode(timestamp + body))).toString('hex');
+    const res = await app.fetch(new Request(`${BOT}/interactions`, { method: 'POST', body: tamper ? `${body} ` : body, headers: { 'x-signature-ed25519': signature, 'x-signature-timestamp': timestamp } }), env, execution);
+    await settle();
+    return res;
+  }
+  const interaction = (as, data, type = 2) => ({
+    id: String(counter++), type, token: 'tok', guild_id: GUILD,
+    member: { user: user(as), roles: discord.members.get(USERS[as][0]) ?? [] }, data,
+  });
+
+  /** Runs a slash command as someone and returns the reply Discord would show them. */
+  async function command(as, name, values = {}, { sub, files = [] } = {}) {
+    const resolved = { users: {}, attachments: {} };
+    const options = Object.entries(values).map(([key, value]) => {
+      if (key === 'user' && USERS[value]) { resolved.users[USERS[value][0]] = user(value); return { name: key, value: USERS[value][0] }; }
+      return { name: key, value };
+    });
+    files.forEach((file, i) => {
+      const id = `att${counter}-${i}`, path = `/attachments/1/${id}/shot.png`;
+      discord.files.set(path, file);
+      resolved.attachments[id] = { id, filename: 'proof shot.png', size: file.length, url: `https://cdn.discordapp.com${path}` };
+      options.push({ name: `evidence-img${i + 1}`, value: id });
+    });
+    const res = await signed(interaction(as, { name, resolved, options: sub ? [{ name: sub, type: 1, options }] : options }));
+    if (res.status !== 200) throw new Error(`interaction ${res.status}`);
+    return discord.replies.at(-1);
+  }
+
+  const request = async (path, init = {}) => { const res = await app.fetch(new Request(BOT + path, init), env, execution); await settle(); return res; };
+
+  return {
+    app, env, discord, client, command, request, signed, interaction, execution, settle,
+    advance: seconds => { clock += seconds; }, now: () => clock,
+    query: async (sql, args = []) => (await client.execute({ sql, args })).rows,
+    cron: async () => { await app.scheduled({}, env, execution); await settle(); },
+  };
+}
+
+export const text = reply => JSON.stringify(reply);
+export const modlogId = reply => text(reply).match(/modlogs\/([a-f0-9]{32})/)?.[1];

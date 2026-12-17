@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "loungebot",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-13",
+  // Expires mutes and bans, retries stuck unbans and tidies old rows.
+  "triggers": { "crons": ["* * * * *"] },
+  // Public values. Secrets are added in the Cloudflare dashboard (or `npx wrangler secret put NAME`) and never committed.
+  // SITE_URL is where the website lives; modlog links in DMs point there.
+  "vars": { "SITE_URL": "https://devlounge-web.shahmeerjav.workers.dev" },
+  "keep_vars": true,
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

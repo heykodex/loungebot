@@ -1,0 +1,10 @@
+# Copy to .dev.vars for local development. Never commit the real file.
+DISCORD_APP_ID=
+DISCORD_PUBLIC_KEY=
+DISCORD_BOT_TOKEN=
+DISCORD_GUILD_ID=
+TURSO_DATABASE_URL=
+TURSO_AUTH_TOKEN=
+MANAGEMENT_USER_IDS=
+STAFF_LOG_CHANNEL_ID=
+SITE_URL=https://devlounge-web.shahmeerjav.workers.dev
