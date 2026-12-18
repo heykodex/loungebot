@@ -62,10 +62,16 @@ async function download(fetcher, attachment) {
 }
 
 /** Validates everything before anything is stored or any Discord action is taken. */
-export async function collectEvidence(ctx, { attachments = [], link }) {
+export async function collectEvidence(ctx, { attachments = [], link, links = [], images = [] }) {
   const items = [];
-  for (const attachment of attachments) {
-    const bytes = await download(ctx.fetch, attachment);
+  const sources = [
+    ...await Promise.all(attachments.map(async attachment => ({ attachment, bytes: await download(ctx.fetch, attachment) }))),
+    ...images.map(image => {
+      if (image.bytes.length > MAX_IMAGE_BYTES) throw new UserError(`Each evidence image must be ${MAX_IMAGE_BYTES / 1048576} MB or smaller.`);
+      return { attachment: { filename: image.filename }, bytes: image.bytes };
+    }),
+  ];
+  for (const { attachment, bytes } of sources) {
     const info = inspectImage(bytes);
     if (!info || !info.width || !info.height || info.width * info.height > MAX_PIXELS)
       throw new UserError('Evidence files must be valid PNG, JPEG, GIF or WebP images.');
@@ -75,7 +81,8 @@ export async function collectEvidence(ctx, { attachments = [], link }) {
       mime: info.mime, size: bytes.length, sha256: await sha256(bytes), data: bytes,
     });
   }
-  if (link) items.push({ id: randomId(), kind: 'link', url: parseLink(link), filename: null, mime: null, size: null, sha256: null, data: null });
+  for (const url of [link, ...links].filter(Boolean))
+    items.push({ id: randomId(), kind: 'link', url: parseLink(url), filename: null, mime: null, size: null, sha256: null, data: null });
   return items;
 }
 

@@ -7,4 +7,6 @@ TURSO_DATABASE_URL=
 TURSO_AUTH_TOKEN=
 MANAGEMENT_USER_IDS=
 STAFF_LOG_CHANNEL_ID=
+# Shared with the website so the staff dashboard can run moderation actions. Any long random string.
+STAFF_API_SECRET=
 SITE_URL=https://devlounge-web.shahmeerjav.workers.dev

@@ -42,6 +42,10 @@ export async function setup() {
     discord.calls.push({ method, path, body });
     for (const [key, failure] of discord.failures) if (`${method} ${path}`.startsWith(key)) return reply({ code: failure.code, message: 'nope', retry_after: failure.retry }, failure.status);
     let m;
+    if ((m = path.match(/^\/users\/(\d+)$/))) {
+      const found = Object.values(USERS).find(([id]) => id === m[1]);
+      return found ? reply({ id: found[0], username: found[1], global_name: null, avatar: null }) : reply({ code: 10013 }, 404);
+    }
     if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)$/))) {
       if (!discord.members.has(m[1])) return reply({ code: 10007 }, 404);
       if (method === 'PATCH') discord.timeouts.set(m[1], body.communication_disabled_until);
@@ -122,3 +126,15 @@ export async function setup() {
 
 export const text = reply => JSON.stringify(reply);
 export const modlogId = reply => text(reply).match(/modlogs\/([a-f0-9]{32})/)?.[1];
+
+/** The signed request the staff dashboard sends. */
+export async function staffCall(t, body, { secret = 'dash-secret', timestamp = String(t.now()), tamper = false, raw } = {}) {
+  const { signBody } = await import('../src/internal.mjs');
+  const text = raw ?? JSON.stringify(body);
+  const signature = await signBody(secret, timestamp, text);
+  const res = await t.app.fetch(new Request(`${BOT}/internal/staff-action`, {
+    method: 'POST', body: tamper ? `${text} ` : text, headers: { 'x-staff-signature': signature, 'x-staff-timestamp': timestamp },
+  }), { ...t.env, STAFF_API_SECRET: 'dash-secret' }, t.execution);
+  await t.settle();
+  return { status: res.status, body: await res.json() };
+}

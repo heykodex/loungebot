@@ -35,16 +35,16 @@ async function checkTarget(ctx, actor, target) {
   return member;
 }
 
-export async function issue(ctx, { action, actor, target, reason, duration, attachments, link }) {
+export async function issue(ctx, { action, actor, target, reason, duration, attachments, link, links = [], images = [] }) {
   assertCan(actor.rank, action);
   reason = String(reason ?? '').trim();
   if (!reason || reason.length > 1000) throw new UserError('Give a reason of up to 1000 characters.');
   const seconds = action === 'warn' ? null : parseDuration(duration, action);
-  if (!attachments?.length && !link) throw new UserError('Attach at least one piece of evidence: an image or a link.');
+  if (!attachments?.length && !link && !links.length && !images.length) throw new UserError('Attach at least one piece of evidence: an image or a link.');
 
   const member = await checkTarget(ctx, actor, target);
   if (action === 'mute' && !member) throw new UserError('That user isn’t in the server, so they can’t be muted.');
-  const evidence = await collectEvidence(ctx, { attachments, link });
+  const evidence = await collectEvidence(ctx, { attachments, link, links, images });
 
   await expireDue(ctx, { targetId: target.id });
   const now = ctx.now();
@@ -81,7 +81,7 @@ export async function issue(ctx, { action, actor, target, reason, duration, atta
   return { record, dm };
 }
 
-export async function edit(ctx, { action, id, actor, reason, duration, attachments, link, removeEvidence, revoke, note, editReason }) {
+export async function edit(ctx, { action, id, actor, reason, duration, attachments, link, links = [], images = [], removeEvidence, revoke, note, editReason }) {
   const record = await getRecord(ctx.db, id);
   if (!record || record.status === 'failed' || record.status === 'pending') throw new UserError('No modlog found with that ID.');
   if (record.action !== action) throw new UserError(`That modlog is a ${record.action}. Use \`/edit ${record.action}\`.`);
@@ -126,7 +126,7 @@ export async function edit(ctx, { action, id, actor, reason, duration, attachmen
     removed = current[removeEvidence - 1];
     if (!removed) throw new UserError(`There is no evidence item #${removeEvidence}. This record has ${current.length}.`);
   }
-  const added = await collectEvidence(ctx, { attachments, link });
+  const added = await collectEvidence(ctx, { attachments, link, links, images });
   if (removed && current.length - 1 + added.length < 1) throw new UserError('A record must keep at least one piece of evidence. Add a replacement in the same edit.');
   if (current.length + added.length - (removed ? 1 : 0) > 10) throw new UserError('A record can hold up to 10 evidence items.');
   const label = e => e.filename ?? e.url;

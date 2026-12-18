@@ -2,6 +2,7 @@
 import { wrap } from './db.mjs';
 import { createDiscord } from './discord.mjs';
 import { handleInteraction } from './interactions.mjs';
+import { handleStaffAction } from './internal.mjs';
 import { housekeeping } from './moderation.mjs';
 
 const REQUIRED = ['DISCORD_APP_ID', 'DISCORD_PUBLIC_KEY', 'DISCORD_BOT_TOKEN', 'DISCORD_GUILD_ID', 'TURSO_DATABASE_URL', 'SITE_URL'];
@@ -33,12 +34,18 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
     async fetch(request, env, execution) {
       const path = new URL(request.url).pathname.replace(/(.)\/$/, '$1');
       if (path === '/') return new Response('LoungeBot is running.', { headers: TEXT });
-      if (path !== '/interactions') return new Response('Not found', { status: 404, headers: TEXT });
+      if (path !== '/interactions' && path !== '/internal/staff-action') return new Response('Not found', { status: 404, headers: TEXT });
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: TEXT });
       const ctx = context(env);
       if (ctx.missing) {
         console.error('Not configured:', ctx.missing.join(', '));
         return new Response('LoungeBot isn’t set up yet.', { status: 503, headers: TEXT });
+      }
+      if (path === '/internal/staff-action') {
+        // The dashboard's door into moderation. Off until a shared secret is set.
+        if (!env.STAFF_API_SECRET) return new Response('The staff API isn’t set up yet.', { status: 503, headers: TEXT });
+        try { return await handleStaffAction(ctx, request, env.STAFF_API_SECRET); }
+        catch (e) { console.error('staff action', e.stack ?? e.message); return new Response('Something went wrong.', { status: 500, headers: TEXT }); }
       }
       try {
         return await handleInteraction(ctx, request, promise => execution.waitUntil(promise));

@@ -25,6 +25,7 @@ export function createDiscord({ token, fetcher, sleep = ms => new Promise(r => s
   const orNull = codes => error => { if (codes.includes(error.code)) return null; throw error; };
   return {
     getMember: (guild, user) => call('GET', `/guilds/${guild}/members/${user}`).catch(orNull([10007, 10013])),
+    getUser: user => call('GET', `/users/${user}`).catch(orNull([10013])),
     getGuild: guild => call('GET', `/guilds/${guild}`),
     timeout: (guild, user, until, reason) => call('PATCH', `/guilds/${guild}/members/${user}`, { body: { communication_disabled_until: until == null ? null : new Date(until * 1000).toISOString() }, reason }),
     ban: (guild, user, reason) => call('PUT', `/guilds/${guild}/bans/${user}`, { body: {}, reason }),

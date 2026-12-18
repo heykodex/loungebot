@@ -45,6 +45,7 @@ Worker → **Settings → Variables and Secrets**. Add these as **Secrets**:
 | `TURSO_AUTH_TOKEN` | From step 1 |
 | `MANAGEMENT_USER_IDS` | Your Discord user ID (comma-separate several) |
 | `STAFF_LOG_CHANNEL_ID` | Optional: channel for DM failures and stuck unbans |
+| `STAFF_API_SECRET` | Optional: shared secret that lets the staff dashboard run moderation actions through `POST /internal/staff-action`. Use the same value on the website Worker. Without it the endpoint answers 503. |
 
 `SITE_URL` is a plain variable set in `wrangler.jsonc`. It must be the address of the website Worker (modlog links in DMs point there). When you later buy a domain, change it to `https://your-domain` and push.
 
