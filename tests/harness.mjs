@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { createApp } from '../src/app.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
-export const GUILD = '900000000000000001', APP = '900000000000000002', SITE = 'https://devlounge.gg', BOT = 'https://loungebot.example';
+export const GUILD = '900000000000000001', APP = '900000000000000002', SITE = 'https://devlounge.cc', BOT = 'https://loungebot.example';
 export const USERS = {
   owner: ['100000000000000001', 'owner'], boss: ['100000000000000002', 'boss'], mod: ['100000000000000003', 'mira'],
   senior: ['100000000000000004', 'sam'], troll: ['100000000000000005', 'troll'], other: ['100000000000000006', 'other'],

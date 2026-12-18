@@ -26,7 +26,7 @@ test('full workflow: warn, evidence, DM, modlog link, edit, notes stay private',
   const dm = t.discord.dms.at(-1);
   assert.equal(dm.to, troll);
   assert.equal(dm.embeds[0].title, 'You have received a warning in DevLounge');
-  assert.ok(text(dm).includes(`[View Moderation Record](https://devlounge.gg/modlogs/${id})`));
+  assert.ok(text(dm).includes(`[View Moderation Record](https://devlounge.cc/modlogs/${id})`));
   assert.doesNotMatch(text(dm), /case\s*#/i);
 
   await t.command('mod', 'note', { text: NOTE, modlog: id });

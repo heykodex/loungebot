@@ -7,7 +7,7 @@ export class DiscordError extends Error {
 
 export function createDiscord({ token, fetcher, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   async function call(method, path, { body, reason, auth = true } = {}) {
-    const headers = { 'user-agent': 'DiscordBot (https://devlounge.gg, 1.0)' };
+    const headers = { 'user-agent': 'DiscordBot (https://devlounge.cc, 1.0)' };
     if (auth) headers.authorization = `Bot ${token}`;
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (reason) headers['x-audit-log-reason'] = encodeURIComponent(reason).slice(0, 500);
