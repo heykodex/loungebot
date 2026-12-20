@@ -5,7 +5,7 @@ import { assertCan, rankOf, RANKS, RANK_NAMES } from './permissions.mjs';
 import { issue, edit, addNote, editNote, getRecord } from './moderation.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
-const SUB = 1, STRING = 3, INTEGER = 4, BOOLEAN = 5, USER = 6, ROLE = 8, ATTACHMENT = 11;
+const SUB = 1, STRING = 3, INTEGER = 4, BOOLEAN = 5, USER = 6, CHANNEL = 7, ROLE = 8, ATTACHMENT = 11;
 const opt = (type, name, description, required = false, extra = {}) => ({ type, name, description, required, ...extra });
 const evidence = [
   opt(ATTACHMENT, 'evidence-img1', 'Screenshot (PNG, JPEG, GIF or WebP, up to 4 MB)'),
@@ -46,6 +46,11 @@ export const COMMANDS = [
     { type: SUB, name: 'note', description: 'Edit a staff note', options: [
       opt(STRING, 'id', 'Note ID', true), opt(STRING, 'text', 'New text', true, { max_length: 2000 }), opt(STRING, 'edit-reason', 'Why you are editing', false, { max_length: 500 }),
     ] },
+  ] },
+  { name: 'verifymessage', description: 'Post the verification message with its Start verification button (administrators)', default_member_permissions: '8',
+    options: [opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] })] },
+  { name: 'view', description: 'View staff-only information', options: [
+    { type: SUB, name: 'alts', description: 'See the alt accounts linked to a member', options: [opt(USER, 'user', 'Member', true)] },
   ] },
   { name: 'modlogs', description: 'View a member’s moderation history (staff only)', options: [opt(USER, 'user', 'Member', true)] },
   { name: 'staff', description: 'Manage LoungeBot staff ranks', options: [
@@ -128,6 +133,43 @@ async function staffCommand(ctx, actor, interaction) {
   return simple('Staff ranks updated', `${type === 'role' ? `<@&${id}>` : `<@${id}>`} ${sub.name === 'set' ? `is now **${RANK_NAMES[RANKS[o.rank]]}**.` : 'no longer has a rank.'}`, COLORS.ok);
 }
 
+const ADMINISTRATOR = 8n;
+
+async function verifyMessage(ctx, interaction, o) {
+  if (!(BigInt(interaction.member.permissions ?? 0) & ADMINISTRATOR)) throw new UserError('Only administrators can post the verification message.');
+  const channel = o.channel ?? interaction.channel_id;
+  const url = ctx.config.verifyUrl;
+  await ctx.discord.send(channel, {
+    allowed_mentions: { parse: [] },
+    embeds: [{
+      author: { name: 'DevLounge', icon_url: `${ctx.config.siteUrl}/assets/apple-touch-icon.png`, url: ctx.config.siteUrl },
+      title: '✅ Verify your account',
+      description: 'Confirm you’re a real member of the DevLounge community. It takes less than a minute.',
+      color: COLORS.info,
+      fields: [
+        { name: 'How it works', value: '1. Press **Start verification**\n2. Log in with Discord\n3. Land on your **Connections** page', inline: false },
+        { name: 'What we collect', value: 'Your Discord ID, username and avatar, and the network address you sign in from, to spot duplicate accounts. [Privacy Policy](' + ctx.config.siteUrl + '/privacy.html)', inline: false },
+        { name: 'Coming soon', value: 'Linking your Roblox account is still being built and isn’t available yet.', inline: false },
+      ],
+      footer: { text: 'DevLounge | Verification' },
+    }],
+    components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Start verification', url }] }],
+  });
+  return simple('✅ Verification message posted', `Posted in <#${channel}>.`, COLORS.ok);
+}
+
+async function viewAlts(ctx, actor, interaction, o) {
+  const roles = interaction.member.roles ?? [];
+  if (!(actor.rank >= 1 || roles.some(r => ctx.config.eventTeamRoleIds.includes(r)))) throw new UserError('This is for DevLounge moderators and the Event Team.');
+  const id = o.user;
+  const mine = await ctx.db.one('SELECT main_discord_id, detected_at FROM alt_links WHERE alt_discord_id=?', [id]);
+  const alts = await ctx.db.all('SELECT alt_discord_id, detected_at FROM alt_links WHERE main_discord_id=? ORDER BY detected_at DESC LIMIT 25', [id]);
+  const lines = mine
+    ? [`<@${id}> is an **alt** of <@${mine.main_discord_id}> (linked <t:${mine.detected_at}:R>).`]
+    : alts.length ? alts.map(a => `<@${a.alt_discord_id}> (\`${a.alt_discord_id}\`) · linked <t:${a.detected_at}:R>`) : ['No linked alt accounts.'];
+  return { ...simple(`Alt accounts · ${escapeMd(interaction.data.resolved?.users?.[id]?.username ?? id)}`, clip(lines.join('\n'), 4000), alts.length || mine ? COLORS.warn : COLORS.ok), allowed_mentions: { parse: [] } };
+}
+
 /** Runs a slash command and returns the (ephemeral) reply. */
 export async function runCommand(ctx, interaction) {
   const actor = await actorFrom(ctx, interaction);
@@ -171,6 +213,11 @@ export async function runCommand(ctx, interaction) {
     return confirmation(ctx.config, record, '✅ Modlog updated', dm);
   }
 
+  if (name === 'verifymessage') return verifyMessage(ctx, interaction, o);
+  if (name === 'view') {
+    const sub = interaction.data.options[0];
+    if (sub.name === 'alts') return viewAlts(ctx, actor, interaction, options(sub.options));
+  }
   if (name === 'modlogs') return historyPage(ctx, actor, targetFrom(interaction, o.user).id, 0);
   if (name === 'staff') return staffCommand(ctx, actor, interaction);
   throw new UserError('Unknown command.');

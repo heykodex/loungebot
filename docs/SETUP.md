@@ -43,6 +43,8 @@ Worker → **Settings → Variables and Secrets**. Add these as **Secrets**:
 | `DISCORD_GUILD_ID` | Your server ID |
 | `TURSO_DATABASE_URL` | From step 1 |
 | `TURSO_AUTH_TOKEN` | From step 1 |
+| `EVENT_TEAM_ROLE_IDS` | Optional. Comma-separated Discord role IDs of the Event Team, who may use `/view alts` alongside moderators |
+| `VERIFY_URL` | Optional. Where the verification button points. Defaults to `https://verify.` plus your `SITE_URL` host |
 | `MANAGEMENT_USER_IDS` | Your Discord user ID (comma-separate several) |
 | `STAFF_LOG_CHANNEL_ID` | Optional: channel for DM failures and stuck unbans |
 | `STAFF_API_SECRET` | Optional: shared secret that lets the staff dashboard run moderation actions through `POST /internal/staff-action`. Use the same value on the website Worker. Without it the endpoint answers 503. |
