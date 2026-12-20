@@ -1,0 +1,20 @@
+name: Register Discord commands
+# Updates the slash commands in your server. Runs when the command list changes on main, or by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths: ['src/commands.mjs']
+  workflow_dispatch:
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: node scripts/register-commands.mjs
+        env:
+          DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID }}
+          DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
