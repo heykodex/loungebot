@@ -1,7 +1,5 @@
 # LoungeBot
 
-DevLounge's Discord moderation bot. It runs as a single [Cloudflare Worker](https://developers.cloudflare.com/workers/) on the free plan and stores everything in a free [Turso](https://turso.tech) database. There is no server to keep alive and nothing to host elsewhere.
-
 The website that shows modlogs, handles Discord sign-in and runs the staff portal lives in [`heykodex/devlounge-web`](https://github.com/heykodex/devlounge-web). The two share one database.
 
 ## What it does
