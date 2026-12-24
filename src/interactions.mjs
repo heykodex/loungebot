@@ -46,7 +46,7 @@ export async function handleInteraction(ctx, request, waitUntil) {
   })();
   waitUntil(work);
   if (command && PUBLIC_COMMANDS.has(interaction.data.name)) return json({ type: 5 });
-  // Everyone shares the giveaway message, so its button answers privately instead of changing it.
-  const privately = command || interaction.data.custom_id.startsWith('gw:enter:');
+  // Everyone shares a giveaway or a raid alert, so their buttons answer privately instead of changing it.
+  const privately = command || /^(gw:enter|raid):/.test(interaction.data.custom_id);
   return json(privately ? { type: 5, data: { flags: 64 } } : { type: 6 });
 }

@@ -24,7 +24,7 @@ export function createWelcome({ actions, settings, now, render, plain, warn }) {
       if (seen.has(person.userId)) return;
       seen.set(person.userId, at);
       if (waiting.length >= FULL) {
-        if (at - warned >= AGAIN) { warned = at; await warn('⚠️ A lot of people are joining at once, so LoungeBot is skipping some welcome messages. Check if it’s a raid.'); }
+        if (at - warned >= AGAIN) { warned = at; await warn('⚠️ A lot of people are joining at once, so LoungeBot is skipping some welcome messages. If it’s a raid, use `/raid on`.'); }
         return;
       }
       waiting.push(person);

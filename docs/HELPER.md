@@ -8,10 +8,11 @@ Discord only reports joins and messages over a connection that stays open, which
 - **Developer Portal → LoungeBot → Bot:** turn on **Server Members Intent**. Message Content isn't needed.
 - **Server Settings → Roles:** give LoungeBot **Manage Roles**, and drag its role above every level role.
 - In the welcome channel, and wherever `/rank` and `/leaderboard` are used, it needs **View Channel**, **Send Messages**, **Embed Links** and **Attach Files**.
+- For raid protection it also needs **Manage Server** (to pause invites), **Kick Members** and **Manage Messages** (to remove spam), and it must be able to post in the alert channel. Without one of them the rest still works, and it says what is missing.
 - If Discord's own welcome message is on (Server Settings → Engagement), turn it off.
 
 ## 2. Database
-Run `npm run db:migrate` once in the main folder. It adds `0007_levels.sql`.
+Run `npm run db:migrate` once in the main folder. It adds `0007_levels.sql` and `0008_raids.sql`.
 
 ## 3. Install
 Needs Node 22 or newer, on a computer that is always on.

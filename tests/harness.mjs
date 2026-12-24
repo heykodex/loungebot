@@ -51,6 +51,7 @@ export async function setup() {
       if (method === 'PATCH') discord.timeouts.set(m[1], body.communication_disabled_until);
       return reply({ roles: discord.members.get(m[1]) });
     }
+    if (/^\/guilds\/\d+\/incident-actions$/.test(path)) { discord.invitesPaused = body.invites_disabled_until; return reply({}); }
     if (/^\/guilds\/\d+$/.test(path)) return reply({ owner_id: USERS.owner[0] });
     if ((m = path.match(/^\/guilds\/\d+\/bans\/(\d+)$/))) {
       if (method === 'PUT') { discord.bans.add(m[1]); discord.members.delete(m[1]); } else discord.bans.delete(m[1]);

@@ -26,6 +26,9 @@ async function pretendDiscord() {
       const send = (status, data) => { res.writeHead(status, data ? { 'content-type': 'application/json' } : {}); res.end(data && JSON.stringify(data)); };
       if (path === '/gateway/bot') return send(200, { url: `ws://127.0.0.1:${server.address().port}`, shards: 1, session_start_limit: { total: 1000, remaining: 1000, reset_after: 0, max_concurrency: 1 } });
       if (/\/roles\/\d+$/.test(path)) return send(204);
+      if (/\/incident-actions$/.test(path)) return send(200, {});
+      if (/\/messages\/bulk-delete$/.test(path)) return send(204);
+      if (/^\/guilds\/\d+\/members\/\d+$/.test(path)) return req.method === 'DELETE' ? send(204) : send(200, { user: { id: path.split('/').at(-1), username: 'x' }, roles: [], joined_at: new Date().toISOString(), communication_disabled_until: JSON.parse(body.toString() || '{}').communication_disabled_until ?? null });
       if (path === '/users/@me/channels') return send(200, { id: '999', type: 1, recipients: [{ id: ANN, username: 'ann' }] });
       if (/\/messages(\/\d+)?$/.test(path)) return send(200, { id: String(777000000000000000n + BigInt(calls.length)), channel_id: path.split('/')[2], author: { id: BOT, username: 'LoungeBot' }, content: '', embeds: [], attachments: [], mentions: [], type: 0, timestamp: new Date().toISOString() });
       send(404, { code: 0, message: 'unknown' });
@@ -70,11 +73,11 @@ test('joins, messages and leaving, over a real connection', async t => {
   const row = async id => (await sql.execute({ sql: 'SELECT * FROM member_levels WHERE discord_id=?', args: [id] })).rows[0];
   const avatars = [], drawn = [];
   const pretend = name => async p => { drawn.push([name, p]); return Buffer.from(`GIF89a-${name}`); };
-  const { client } = connect({
+  const { client, tick } = connect({
     db: wrap(sql), rest: { api: discord.api, retries: 0 },
     avatar: async url => { avatars.push(url); return Buffer.from('avatar'); },
     art: { WELCOME: Buffer.from('plain'), drawWelcome: pretend('with-avatar'), drawLevelUp: pretend('levelup'), drawRank: pretend('rank'), drawLeaderboard: pretend('board') },
-    settings: { guildId: GUILD, levelRoles: [{ level: 5, role: L5 }], noXpChannels: new Set([QUIET]), welcomeChannel: DOOR, startChannel: START, logChannel: null },
+    settings: { guildId: GUILD, levelRoles: [{ level: 5, role: L5 }], noXpChannels: new Set([QUIET]), welcomeChannel: DOOR, startChannel: START, logChannel: null, alertChannel: START, alertRole: L5 },
   });
   t.after(async () => { await client.destroy(); discord.close(); });
   await client.login('pretend.token.only');
@@ -88,6 +91,8 @@ test('joins, messages and leaving, over a real connection', async t => {
   assert.ok(welcome.includes(`Welcome <@${BOB}> to DevLounge. Please head over to <#${START}> to get started!`));
   assert.ok(welcome.includes('GIF89a-with-avatar') && welcome.includes('filename="welcome.gif"') && welcome.includes('attachment://welcome.gif'));
   assert.deepEqual(avatars, [`https://cdn.discordapp.com/avatars/${BOB}/${AVATAR}.png?size=256`], 'their avatar, as a still picture');
+
+  assert.equal(discord.to('POST', new RegExp(`/channels/${DOOR}/messages`)).length, 1, 'bots aren’t welcomed');
 
   await sql.execute({ sql: 'INSERT INTO member_levels VALUES (?,1149,0,NULL)', args: [ANN] }); // one XP short of level 5
   discord.say(ANN, QUIET); discord.say(ANN, THREAD);
@@ -123,9 +128,23 @@ test('joins, messages and leaving, over a real connection', async t => {
   assert.ok(xp >= 1164 && xp <= 1174, 'only the one ordinary message counted');
   assert.equal(await row('100000000000000009'), undefined);
 
+  // A raid: twelve accounts made today.
+  const fresh = i => String((BigInt(Date.now() - 1420070400000) << 22n) + BigInt(i));
+  const welcomes = discord.to('POST', new RegExp(`/channels/${DOOR}/messages`)).length;
+  for (let i = 0; i < 12; i++) discord.emit('GUILD_MEMBER_ADD', { guild_id: GUILD, user: { id: fresh(i), username: `raider${i}` }, roles: [], joined_at: new Date().toISOString() });
+  await until(async () => { await tick(); return discord.to('PATCH', /\/members\/\d+$/).length === 13; }, 'everyone being held: twelve, and Bob who joined in the same minute');
+  await until(() => discord.to('POST', new RegExp(`/channels/${START}/messages`)).length, 'the alert');
+  assert.match(discord.to('PUT', /incident-actions/)[0].body.toString(), /"invites_disabled_until":"20/);
+  const alert = JSON.parse(discord.to('POST', new RegExp(`/channels/${START}/messages`))[0].body);
+  assert.match(alert.embeds[0].title, /Raid mode is on/); assert.deepEqual(alert.allowed_mentions.roles, [L5]);
+  assert.equal(discord.to('POST', new RegExp(`/channels/${START}/messages`)).length, 1);
+  await sql.execute("UPDATE raids SET kick_by='1', kick_before=9999999999");
+  await tick();
+  assert.equal(discord.to('DELETE', /\/members\/\d+$/).length, 13);
+  assert.ok(discord.to('POST', new RegExp(`/channels/${DOOR}/messages`)).length < welcomes + 12, 'raiders aren’t welcomed once it’s noticed');
+
   discord.emit('GUILD_MEMBER_REMOVE', { guild_id: GUILD, user: { id: ANN, username: 'ann' } });
   await until(async () => (await row(ANN)).left_at, 'leaving');
-  assert.equal(discord.to('POST', new RegExp(`/channels/${DOOR}/messages`)).length, 1, 'bots aren’t welcomed');
 });
 
 const square = background => sharp({ create: { width: 128, height: 128, channels: 3, background } }).png().toBuffer();

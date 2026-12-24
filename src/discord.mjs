@@ -35,6 +35,8 @@ export function createDiscord({ token, fetcher, sleep = ms => new Promise(r => s
       return call('POST', `/channels/${channel.id}/messages`, { body: payload });
     },
     send: (channel, payload) => call('POST', `/channels/${channel}/messages`, { body: payload }),
+    /** Until a time in seconds, or null to open them again. Discord allows up to a day. */
+    pauseInvites: (guild, until) => call('PUT', `/guilds/${guild}/incident-actions`, { body: { invites_disabled_until: until == null ? null : new Date(until * 1000).toISOString() } }),
     editMessage: (channel, message, payload) => call('PATCH', `/channels/${channel}/messages/${message}`, { body: payload }),
     editReply: (appId, interactionToken, payload) => call('PATCH', `/webhooks/${appId}/${interactionToken}/messages/@original`, { body: payload, auth: false }),
   };

@@ -1,7 +1,8 @@
 /** Connects Discord's live events to levels and welcomes. */
-import { Client, Events, GatewayIntentBits, MessageType, Options, Partials } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageType, Options, Partials, PermissionFlagsBits } from 'discord.js';
 import { createCards } from './cards.mjs';
 import { createLevels } from './levels.mjs';
+import { createRaids } from './raids.mjs';
 import { plainName } from './text.mjs';
 import { createWelcome } from './welcome.mjs';
 
@@ -23,6 +24,11 @@ export function connect({ db, settings, art, avatar, rest, now = () => Math.floo
     edit: async (channel, message, payload) => (await client.channels.fetch(channel)).messages.edit(message, payload),
     dm: (user, payload) => client.users.send(user, payload),
     roleName: role => guild().roles.cache.get(role)?.name ?? 'level',
+    timeout: (user, until, reason) => guild().members.edit(user, { communicationDisabledUntil: until && until * 1000, reason }),
+    timedOutUntil: async user => (await guild().members.fetch({ user, force: true })).communicationDisabledUntilTimestamp / 1000,
+    kick: (user, reason) => guild().members.kick(user, reason),
+    remove: async (channel, ids) => (await client.channels.fetch(channel)).bulkDelete(ids),
+    pauseInvites: until => guild().setIncidentActions({ invitesDisabledUntil: until && new Date(until * 1000) }),
     addRole: (user, role) => guild().members.addRole({ user, role, reason: 'Level reward' }),
     removeRole: (user, role) => guild().members.removeRole({ user, role, reason: 'Replaced by a higher level' }),
   };
@@ -40,15 +46,20 @@ export function connect({ db, settings, art, avatar, rest, now = () => Math.floo
   const levels = createLevels({ db, actions, settings, art, person, now, warn });
   const cards = createCards({ db, actions, art, person });
   const welcome = createWelcome({ actions, settings, now, render: async url => art.drawWelcome(await avatar(url)), plain: art.WELCOME, warn });
+  const raids = createRaids({ db, actions, settings, now, warn });
   const on = (event, handler) => client.on(event, async value => { try { await handler(value); } catch (e) { console.error(event, e.message); } });
 
   // The bot's own answers to /rank and /leaderboard arrive as messages too, first empty and then filled in.
   const reply = m => { if (m.author?.id === client.user.id && ours(m.guild)) return cards.onReply({ messageId: m.id, channelId: m.channelId, message: { embeds: m.embeds, components: m.components } }); };
   client.on(Events.MessageUpdate, (_before, m) => Promise.resolve(reply(m)).catch(e => console.error('card', e.message)));
 
-  on(Events.MessageCreate, m => {
+  on(Events.MessageCreate, async m => {
     if (m.author.id === client.user.id) return reply(m);
     if (!ours(m.guild) || m.author.bot || m.webhookId || !m.member || !CHAT.has(m.type)) return;
+    const spam = await raids.onMessage({
+      userId: m.author.id, channelId: m.channelId, messageId: m.id, joinedAt: m.member.joinedTimestamp / 1000, staff: m.member.permissions.has(PermissionFlagsBits.ModerateMembers),
+    }).catch(e => console.error('raid', e.message));
+    if (spam) return;
     const parent = m.channel?.parent;
     return levels.onMessage({
       userId: m.author.id, roleIds: [...m.member.roles.cache.keys()],
@@ -57,6 +68,7 @@ export function connect({ db, settings, art, avatar, rest, now = () => Math.floo
   });
   on(Events.GuildMemberAdd, async m => {
     if (!ours(m.guild) || m.user.bot) return;
+    if (await raids.onJoin({ userId: m.id }).catch(e => console.error('raid', e.message))) return; // held, so not welcomed
     await Promise.allSettled([
       levels.onJoin(m.id).catch(e => console.error('level role on join', e.message)),
       welcome.onJoin({ userId: m.id, avatarUrl: picture(m) }),
@@ -65,5 +77,5 @@ export function connect({ db, settings, art, avatar, rest, now = () => Math.floo
   on(Events.GuildMemberRemove, m => { if (ours(m.guild)) return levels.onLeave(m.id); });
   on(Events.Error, e => console.error('connection', e.message));
   client.once(Events.ClientReady, () => console.log(`Connected as ${client.user.username}. ${guild() ? 'Ready.' : 'It isn’t in the server from DISCORD_GUILD_ID.'}`));
-  return { client, tidy: levels.tidy };
+  return { client, tick: raids.tick, tidy: () => Promise.all([levels.tidy(), raids.tidy()]) };
 }

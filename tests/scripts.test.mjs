@@ -29,5 +29,5 @@ test('command definitions meet Discord’s rules', () => {
     }
   };
   for (const command of COMMANDS) check([{ ...command, type: 1 }]);
-  assert.deepEqual(COMMANDS.map(c => c.name), ['warn', 'mute', 'ban', 'note', 'edit', 'verifymessage', 'view', 'giveaway', 'modlogs', 'rank', 'leaderboard', 'staff']);
+  assert.deepEqual(COMMANDS.map(c => c.name), ['warn', 'mute', 'ban', 'note', 'edit', 'verifymessage', 'view', 'giveaway', 'modlogs', 'raid', 'rank', 'leaderboard', 'staff']);
 });

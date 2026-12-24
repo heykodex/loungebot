@@ -25,6 +25,8 @@ export function readSettings(env) {
     guildId: id('DISCORD_GUILD_ID', true), levelRoles, noXpChannels: new Set(noXpChannels),
     welcomeChannel: id('WELCOME_CHANNEL_ID'), startChannel: id('WELCOME_START_CHANNEL_ID'), logChannel: id('STAFF_LOG_CHANNEL_ID'),
   };
+  settings.alertChannel = id('RAID_ALERT_CHANNEL_ID') ?? settings.logChannel;
+  settings.alertRole = id('RAID_ALERT_ROLE_ID');
   if (settings.welcomeChannel && !settings.startChannel) problems.push('WELCOME_START_CHANNEL_ID is missing');
   if (problems.length) throw new Error(`Settings need fixing:\n- ${problems.join('\n- ')}`);
   return settings;

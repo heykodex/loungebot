@@ -10,6 +10,7 @@ The website that shows modlogs, handles Discord sign-in and runs the staff porta
 - Mutes and bans expire on their own; a job runs every minute and retries failed unbans.
 - `/giveaway start|end|reroll|cancel`, for Head Staff, Management and the Event Team. Members press **Enter**, and the same job draws the winners.
 - `/rank` and `/leaderboard`, for everyone. Levels and welcome messages come from the [helper](docs/HELPER.md), a small program that runs next to the Worker.
+- `/raid on|off`, for staff. The helper also notices raids by itself; see [How raid mode behaves](#how-raid-mode-behaves).
 - Permissions are by rank and checked on every command and every button press.
 
 See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by step, without a custom domain.
@@ -35,6 +36,15 @@ See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by st
 - **The leaderboard** shows ten people a page. Only the person who opened it can turn the pages.
 - **Pictures:** `/rank` and `/leaderboard` answer with text at once, and the helper swaps it for an animated card a few seconds later. If the helper is off, the text stays.
 - **Leaving** hides someone from the leaderboard. Coming back restores their level; after 90 days it is deleted.
+
+## How raid mode behaves
+
+- **Turns on by itself** when ten people join within a minute and at least half have accounts under 14 days old, or when three new members start spamming at once. If the accounts are older it only tells staff, with a button.
+- **While on:** invites are paused and new people are timed out for up to an hour. It ends after an hour.
+- **Undo** opens invites and lets everyone talk again, except people staff muted themselves. For half an hour after that, it only asks.
+- **Kicking** is never automatic. It needs a Senior Moderator, who confirms it.
+- **Spam:** a member of less than a week who sends 8 messages in 6 seconds, or writes in 5 channels in 15 seconds, is timed out for an hour and those messages are removed.
+- People who have chatted here before are never held for joining.
 
 ## Develop
 

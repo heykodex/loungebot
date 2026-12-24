@@ -5,6 +5,7 @@ import { assertCan, rankOf, RANKS, RANK_NAMES } from './permissions.mjs';
 import { issue, edit, addNote, editNote, getRecord } from './moderation.mjs';
 import { giveawayCommand, giveawayButton } from './giveaways.mjs';
 import { rankCommand, leaderboardCommand, turnPage } from './levels.mjs';
+import { raidCommand, raidButton } from './raids.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
 const SUB = 1, STRING = 3, INTEGER = 4, BOOLEAN = 5, USER = 6, CHANNEL = 7, ROLE = 8, ATTACHMENT = 11;
@@ -72,6 +73,10 @@ export const COMMANDS = [
     { type: SUB, name: 'cancel', description: 'Cancel a giveaway without a winner', options: [giveawayMessage] },
   ] },
   { name: 'modlogs', description: 'View a member’s moderation history (staff only)', options: [opt(USER, 'user', 'Member', true)] },
+  { name: 'raid', description: 'Protect the server during a raid (staff only)', options: [
+    { type: SUB, name: 'on', description: 'Pause invites and stop new people from talking' },
+    { type: SUB, name: 'off', description: 'Turn raid mode off and undo it' },
+  ] },
   { name: 'rank', description: 'See your level, or someone else’s', options: [opt(USER, 'user', 'Member')] },
   { name: 'leaderboard', description: 'See the most active members' },
   { name: 'staff', description: 'Manage LoungeBot staff ranks', options: [
@@ -244,6 +249,7 @@ export async function runCommand(ctx, interaction) {
     return giveawayCommand(ctx, actor, interaction, sub.name, options(sub.options));
   }
   if (name === 'modlogs') return historyPage(ctx, actor, targetFrom(interaction, o.user).id, 0);
+  if (name === 'raid') return raidCommand(ctx, actor, interaction.data.options[0].name);
   if (name === 'rank') return rankCommand(ctx, interaction, o.user);
   if (name === 'leaderboard') return leaderboardCommand(ctx, interaction);
   if (name === 'staff') return staffCommand(ctx, actor, interaction);
@@ -257,6 +263,7 @@ export async function runComponent(ctx, interaction) {
   const actor = await actorFrom(ctx, interaction);
   const [kind, a, b] = interaction.data.custom_id.split(':');
   if (kind === 'ml' && /^\d+$/.test(a)) return historyPage(ctx, actor, a, Number(b) || 0);
+  if (kind === 'raid' || kind === 'raidgo') return raidButton(ctx, actor, kind, a, b);
   if (kind === 'lb' && /^\d+$/.test(b)) return turnPage(ctx, interaction, a, Number(b));
   if (kind === 'gw' && (a === 'enter' || a === 'leave') && RECORD_ID.test(b)) return giveawayButton(ctx, interaction, a, b);
   if (kind === 'note') {
