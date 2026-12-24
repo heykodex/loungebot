@@ -4,6 +4,8 @@ import { setup, USERS, text } from './harness.mjs';
 import { wrap } from '../src/db.mjs';
 import { levelOf, progress, xpForNext } from '../src/levels.mjs';
 import { createLevels } from '../helper/levels.mjs';
+import { createCards } from '../helper/cards.mjs';
+import { fit, line, plainName, widthOf } from '../helper/text.mjs';
 import { createWelcome } from '../helper/welcome.mjs';
 import { readSettings } from '../helper/settings.mjs';
 
@@ -14,20 +16,24 @@ const xpTo = level => { let sum = 0; for (let i = 0; i < level; i++) sum += xpFo
 async function world(more = {}) {
   const t = await setup();
   const log = { sent: [], added: [], removed: [], warnings: [] };
-  let clock = 1_000_000, fail = null;
+  let clock = 1_000_000, fail = null, closed = false, drawFails = false;
+  const levelsByRole = Object.fromEntries(Object.entries(R).map(([level, role]) => [role, level]));
+  const art = { drawLevelUp: async p => { if (drawFails) throw new Error('no'); return `card:${p.name}:${p.avatar}:${p.level}`; } };
+  const person = async id => ({ name: `n${id.at(-1)}`, avatar: `a${id.at(-1)}` });
   const roles = new Set(), db = wrap(t.client);
   const actions = {
-    send: async (channel, payload) => { log.sent.push({ channel, ...payload }); },
+    dm: async (user, payload) => { if (closed) throw Object.assign(new Error('Cannot send'), { code: 50007 }); log.sent.push({ user, ...payload }); },
+    roleName: role => `Level ${levelsByRole[role]}`,
     addRole: async (_user, role) => { if (fail) throw fail; log.added.push(role); roles.add(role); },
     removeRole: async (_user, role) => { if (fail) throw fail; log.removed.push(role); roles.delete(role); },
   };
-  const settings = { levelRoles: Object.entries(R).map(([level, role]) => ({ level: Number(level), role })), noXpChannels: new Set([QUIET]), levelChannel: null, ...more };
-  const make = () => createLevels({ db, actions, settings, now: () => clock, random: () => 0.5, warn: async w => { log.warnings.push(w); } });
+  const settings = { levelRoles: Object.entries(R).map(([level, role]) => ({ level: Number(level), role })), noXpChannels: new Set([QUIET]), ...more };
+  const make = () => createLevels({ db, actions, settings, art, person, now: () => clock, random: () => 0.5, warn: async w => { log.warnings.push(w); } });
   let levels = make();
-  const chat = (extra = {}) => levels.onMessage({ userId: ME, channelId: CHAT, channelIds: [CHAT], roleIds: [...roles], ...extra });
+  const chat = (extra = {}) => levels.onMessage({ userId: ME, channelIds: [CHAT], roleIds: [...roles], ...extra });
   const xp = async () => Number((await t.query('SELECT xp FROM member_levels WHERE discord_id=?', [ME]))[0]?.xp ?? 0);
   const setXp = value => t.client.execute({ sql: 'INSERT INTO member_levels (discord_id,xp,last_xp_at) VALUES (?1,?2,0) ON CONFLICT DO UPDATE SET xp=?2', args: [ME, value] });
-  return { t, log, roles, chat, xp, setXp, wait: s => { clock += s; }, fail: e => { fail = e; }, restart: () => { levels = make(); }, get levels() { return levels; } };
+  return { t, log, roles, chat, xp, setXp, wait: s => { clock += s; }, fail: e => { fail = e; }, close: () => { closed = true; }, breakArt: () => { drawFails = true; }, restart: () => { levels = make(); }, get levels() { return levels; } };
 }
 
 test('level maths', () => {
@@ -58,7 +64,7 @@ test('no XP in quiet channels, or in their threads', async () => {
   assert.equal(await w.xp(), 20, 'and those messages don’t use up the minute');
 });
 
-test('reaching a reward swaps the role and says so once, without a ping', async () => {
+test('reaching a reward swaps the role and sends one DM with their own card', async () => {
   const w = await world();
   await w.setXp(xpTo(4) - 5);
   await w.chat();
@@ -70,11 +76,52 @@ test('reaching a reward swaps the role and says so once, without a ping', async 
   await w.chat();
   assert.deepEqual([...w.roles], [R[10]], 'one level role at a time');
   assert.equal(w.log.sent.length, 2);
-  assert.match(w.log.sent[1].embeds[0].description, /level 10/);
+  assert.equal(w.log.sent[1].embeds[0].description, '🎉 You reached **level 10** in DevLounge and got the **Level 10** role!');
+  assert.equal(w.log.sent[1].files[0].attachment, 'card:n6:a6:10');
   assert.deepEqual(w.log.sent[1].allowedMentions, { parse: [] });
-  assert.equal(w.log.sent[1].channel, CHAT);
+  assert.equal(w.log.sent[1].user, ME);
   w.wait(60); await w.chat();
   assert.equal(w.log.sent.length, 2);
+});
+
+test('closed DMs still get the role, and a broken picture still gets the text', async () => {
+  const shut = await world();
+  shut.close(); await shut.setXp(xpTo(5) - 5);
+  await shut.chat();
+  assert.deepEqual([...shut.roles], [R[5]]);
+  const plain = await world();
+  plain.breakArt(); await plain.setXp(xpTo(5) - 5);
+  await plain.chat();
+  assert.match(plain.log.sent[0].embeds[0].description, /level 5/);
+  assert.equal(plain.log.sent[0].files, undefined);
+});
+
+test('/rank and /leaderboard replies become pictures, once', async () => {
+  const w = await world(), edits = [], seen = [];
+  const cards = createCards({
+    db: wrap(w.t.client), person: async id => ({ name: `n${id}`, avatar: 'a' }),
+    actions: { edit: async (channel, message, payload) => { edits.push({ channel, message, ...payload }); } },
+    art: { drawRank: async p => { seen.push(p); return 'rank'; }, drawLeaderboard: async p => { seen.push(p); return 'board'; } },
+  });
+  for (let i = 0; i < 11; i++) await w.t.client.execute({ sql: 'INSERT INTO member_levels VALUES (?,?,0,NULL)', args: [String(700 + i), 9000 - i] });
+  await w.setXp(xpTo(3) + 100);
+  const url = (await w.t.command('other', 'rank')).embeds[0].url;
+  await cards.onReply({ messageId: 'm1', channelId: 'c', url });
+  await cards.onReply({ messageId: 'm1', channelId: 'c', url });
+  assert.equal(edits.length, 1);
+  assert.deepEqual([edits[0].message, edits[0].files[0].attachment, seen[0].level, seen[0].place, seen[0].into], ['m1', 'rank', 3, 12, 100]);
+  assert.equal(edits[0].embeds[0].url, undefined, 'the finished picture is never drawn again');
+  await cards.onReply({ messageId: 'm2', channelId: 'c', url: (await w.t.command('other', 'leaderboard')).embeds[0].url });
+  assert.equal(seen[1].length, 10);
+  assert.equal(edits[1].embeds[0].description, `**12.** <@${ME}> · Level 3`);
+  for (const no of [undefined, 'https://devlounge.cc/', 'https://devlounge.cc/#rank-x']) await cards.onReply({ messageId: 'm3', channelId: 'c', url: no });
+  assert.equal(edits.length, 2);
+});
+
+test('names that the font can’t draw become the username', () => {
+  for (const [display, shown] of [['Mira', 'Mira'], ['sam 🔥', 'sam'], ['𝓡𝓲𝓸', 'Rio'], ['Zoë 2', 'Zoë 2'], ['Привет', 'user_1'], ['🔥🔥', 'user_1'], ['( ˘︶˘ ) V Ɛ', 'user_1'], ['<b>&', '<b>&']]) assert.equal(plainName(display, 'user_1'), shown);
+  assert.ok(widthOf(fit('w'.repeat(99), 30, 200), 30) <= 200);
+  assert.ok(!line('<b>&"', { x: 0, y: 0, size: 10, fill: '#fff' }).includes('<b>'), 'names are drawn as shapes, never put into the SVG as text');
 });
 
 test('a higher level role given by hand is left alone', async () => {

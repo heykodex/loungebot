@@ -10,9 +10,8 @@ import sharp from 'sharp';
 import { WebSocketServer } from 'ws';
 import { wrap } from '../../src/db.mjs';
 import { connect } from '../connect.mjs';
-import { drawWelcome, fetchAvatar } from '../image.mjs';
+import * as art from '../image.mjs';
 
-const plain = readFileSync(new URL('../assets/welcome.gif', import.meta.url));
 const GUILD = '900000000000000001', BOT = '900000000000000002', CHAT = '555000000000000001', DOOR = '555000000000000002', THREAD = '555000000000000003', QUIET = '555000000000000004', START = '555000000000000005';
 const ANN = '100000000000000001', BOB = '100000000000000002', L5 = '810000000000000005', AVATAR = 'a_0123456789abcdef0123456789abcdef';
 const until = async (check, what) => { for (let i = 0; i < 200; i++) { if (await check()) return; await new Promise(r => setTimeout(r, 20)); } throw new Error(`Timed out: ${what}`); };
@@ -27,7 +26,8 @@ async function pretendDiscord() {
       const send = (status, data) => { res.writeHead(status, data ? { 'content-type': 'application/json' } : {}); res.end(data && JSON.stringify(data)); };
       if (path === '/gateway/bot') return send(200, { url: `ws://127.0.0.1:${server.address().port}`, shards: 1, session_start_limit: { total: 1000, remaining: 1000, reset_after: 0, max_concurrency: 1 } });
       if (/\/roles\/\d+$/.test(path)) return send(204);
-      if (/\/messages$/.test(path)) return send(200, { id: String(777000000000000000n + BigInt(calls.length)), channel_id: path.split('/')[2], author: { id: BOT, username: 'LoungeBot' }, content: '', embeds: [], attachments: [], mentions: [], type: 0, timestamp: new Date().toISOString() });
+      if (path === '/users/@me/channels') return send(200, { id: '999', type: 1, recipients: [{ id: ANN, username: 'ann' }] });
+      if (/\/messages(\/\d+)?$/.test(path)) return send(200, { id: String(777000000000000000n + BigInt(calls.length)), channel_id: path.split('/')[2], author: { id: BOT, username: 'LoungeBot' }, content: '', embeds: [], attachments: [], mentions: [], type: 0, timestamp: new Date().toISOString() });
       send(404, { code: 0, message: 'unknown' });
     });
   });
@@ -68,11 +68,13 @@ test('joins, messages and leaving, over a real connection', async t => {
   const dir = new URL('../../migrations/', import.meta.url);
   for (const f of readdirSync(dir).sort()) await sql.executeMultiple(readFileSync(new URL(f, dir), 'utf8'));
   const row = async id => (await sql.execute({ sql: 'SELECT * FROM member_levels WHERE discord_id=?', args: [id] })).rows[0];
-  const avatars = [];
+  const avatars = [], drawn = [];
+  const pretend = name => async p => { drawn.push([name, p]); return Buffer.from(`GIF89a-${name}`); };
   const { client } = connect({
-    db: wrap(sql), plain, rest: { api: discord.api, retries: 0 },
-    render: async url => { avatars.push(url); return Buffer.from('GIF89a-with-avatar'); },
-    settings: { guildId: GUILD, levelRoles: [{ level: 5, role: L5 }], noXpChannels: new Set([QUIET]), levelChannel: null, welcomeChannel: DOOR, startChannel: START, logChannel: null },
+    db: wrap(sql), rest: { api: discord.api, retries: 0 },
+    avatar: async url => { avatars.push(url); return Buffer.from('avatar'); },
+    art: { WELCOME: Buffer.from('plain'), drawWelcome: pretend('with-avatar'), drawLevelUp: pretend('levelup'), drawRank: pretend('rank'), drawLeaderboard: pretend('board') },
+    settings: { guildId: GUILD, levelRoles: [{ level: 5, role: L5 }], noXpChannels: new Set([QUIET]), welcomeChannel: DOOR, startChannel: START, logChannel: null },
   });
   t.after(async () => { await client.destroy(); discord.close(); });
   await client.login('pretend.token.only');
@@ -92,9 +94,25 @@ test('joins, messages and leaving, over a real connection', async t => {
   discord.say(ANN, CHAT, { message: { type: 7 } });
   discord.say('100000000000000009', CHAT, { author: { bot: true } });
   discord.say(ANN, CHAT);
-  await until(() => discord.to('POST', new RegExp(`/channels/${CHAT}/messages`)).length, 'the level-up');
+  await until(() => discord.to('POST', /\/channels\/999\/messages/).length, 'the level-up DM');
   assert.equal(discord.to('PUT', new RegExp(`/members/${ANN}/roles/${L5}`)).length, 1);
-  assert.match(discord.to('POST', new RegExp(`/channels/${CHAT}/messages`))[0].body.toString(), /reached \*\*level 5\*\*/);
+  const dm = discord.to('POST', /\/channels\/999\/messages/)[0].body.toString('latin1');
+  assert.ok(dm.includes('You reached **level 5** in DevLounge and got the **Level 5** role!') && dm.includes('GIF89a-levelup'));
+  assert.equal(discord.to('POST', new RegExp(`/channels/${CHAT}/messages`)).length, 0, 'nothing in the channel');
+
+  // What the Worker's /rank reply looks like from here: an empty message, then its text.
+  const answer = { id: '888000000000000001', channel_id: CHAT, guild_id: GUILD, type: 20, author: { id: BOT, username: 'LoungeBot', bot: true }, content: '', embeds: [], attachments: [], mentions: [], mention_roles: [], timestamp: new Date().toISOString() };
+  const embeds = [{ type: 'rich', title: 'Level 5', url: `https://devlounge.cc/#rank-${ANN}` }];
+  discord.emit('MESSAGE_CREATE', { ...answer, flags: 128 });
+  discord.emit('MESSAGE_UPDATE', { ...answer, embeds });
+  discord.emit('MESSAGE_UPDATE', { ...answer, embeds });
+  discord.say(BOB, CHAT, { message: { id: '888000000000000002', embeds } }); // a copy by someone else is ignored
+  const patch = new RegExp(`/channels/${CHAT}/messages/`);
+  await until(() => discord.to('PATCH', patch).length, 'the rank picture');
+  await until(async () => await row(BOB), 'the last message');
+  assert.equal(discord.to('PATCH', patch).length, 1);
+  assert.ok(discord.to('PATCH', patch)[0].path.endsWith(answer.id) && discord.to('PATCH', patch)[0].body.toString('latin1').includes('GIF89a-rank'));
+  assert.deepEqual([drawn.at(-1)[1].level, drawn.at(-1)[1].name], [5, 'ann']);
   const { xp } = await row(ANN);
   assert.ok(xp >= 1164 && xp <= 1174, 'only the one ordinary message counted');
   assert.equal(await row('100000000000000009'), undefined);
@@ -104,23 +122,42 @@ test('joins, messages and leaving, over a real connection', async t => {
   assert.equal(discord.to('POST', new RegExp(`/channels/${DOOR}/messages`)).length, 1, 'bots aren’t welcomed');
 });
 
-test('the avatar is drawn into every frame', async () => {
-  const red = await sharp({ create: { width: 128, height: 128, channels: 3, background: '#ff2020' } }).png().toBuffer();
-  const started = Date.now(), gif = await drawWelcome(plain, red);
-  assert.ok(Date.now() - started < 30_000);
+const square = background => sharp({ create: { width: 128, height: 128, channels: 3, background } }).png().toBuffer();
+/** Every frame has this colour at (x, y), and the GIF still plays like its background. */
+async function everyFrame(gif, frames, x, y, isRight) {
+  const image = sharp(gif, { animated: true }), meta = await image.metadata();
+  assert.equal(meta.pages, frames); assert.equal(meta.loop, 0); assert.ok(meta.delay.every(d => d === 60));
   assert.ok(gif.length < 8_000_000, 'small enough to upload');
-  const [before, after] = await Promise.all([plain, gif].map(b => sharp(b, { animated: true }).metadata()));
-  for (const key of ['pages', 'width', 'pageHeight', 'loop']) assert.equal(after[key], before[key], key);
-  assert.deepEqual(after.delay, before.delay);
-  const { data, info } = await sharp(gif, { animated: true }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  for (let f = 0; f < after.pages; f++) {
-    const at = ((f * 400 + 200) * info.width + 1012) * info.channels;
-    assert.ok(data[at] > 200 && data[at + 1] < 80, `frame ${f}`);
+  const { data, info } = await image.removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  for (let f = 0; f < frames; f++) {
+    const at = ((f * meta.pageHeight + y) * info.width + x) * info.channels;
+    assert.ok(isRight(data[at], data[at + 1], data[at + 2]), `frame ${f}: ${data.subarray(at, at + 3)}`);
   }
+}
+const red = (r, g, b) => r > 190 && g < 90 && b < 90, green = (r, g, b) => g > 140 && r < 110 && b < 110;
+
+test('cards have the person’s avatar in every frame', { concurrency: true }, async t => {
+  const avatar = await square('#ff2020');
+  await t.test('welcome', async () => everyFrame(await art.drawWelcome(avatar), 48, 1012, 200, red));
+  await t.test('level up', async () => everyFrame(await art.drawLevelUp({ avatar, name: 'Mira', level: 20 }), 48, 1012, 200, red));
+  await t.test('rank', async () => everyFrame(await art.drawRank({ avatar, name: 'x'.repeat(80), level: 60, into: 0, needed: 21100, place: 1234 }), 48, 1012, 200, red));
+});
+
+test('the leaderboard has everyone’s avatar next to their name', async () => {
+  const [r, g] = await Promise.all([square('#ff2020'), square('#20c040')]);
+  const gif = await art.drawLeaderboard(Array.from({ length: 10 }, (_, i) => ({ avatar: i % 2 ? g : r, name: `n${i}`, level: 9 })));
+  await Promise.all([everyFrame(gif, 48, 116, 127, red), everyFrame(gif, 48, 116, 127 + 9 * 56, green)]);
+});
+
+test('too many pictures at once are refused instead of piling up', async () => {
+  const bad = Buffer.from('not a picture');
+  const results = await Promise.allSettled(Array.from({ length: 12 }, () => art.drawWelcome(bad)));
+  assert.equal(results.filter(r => /too many/.test(r.reason.message)).length, 4);
+  await assert.rejects(art.drawWelcome(bad), e => !/too many/.test(e.message)); // and it works again afterwards
 });
 
 test('avatars only come from Discord', async () => {
-  await assert.rejects(fetchAvatar('https://evil.example/a.png'), /not a Discord avatar/);
-  await assert.rejects(fetchAvatar('https://cdn.discordapp.com/a.png', async () => new Response('', { status: 404 })), /avatar 404/);
-  await assert.rejects(fetchAvatar('https://cdn.discordapp.com/a.png', async () => new Response(new Uint8Array(4_000_001))), /too large/);
+  await assert.rejects(art.fetchAvatar('https://evil.example/a.png'), /not a Discord avatar/);
+  await assert.rejects(art.fetchAvatar('https://cdn.discordapp.com/a.png', async () => new Response('', { status: 404 })), /avatar 404/);
+  await assert.rejects(art.fetchAvatar('https://cdn.discordapp.com/a.png', async () => new Response(new Uint8Array(4_000_001))), /too large/);
 });

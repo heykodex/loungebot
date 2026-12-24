@@ -23,7 +23,7 @@ export function readSettings(env) {
 
   const settings = {
     guildId: id('DISCORD_GUILD_ID', true), levelRoles, noXpChannels: new Set(noXpChannels),
-    levelChannel: id('LEVEL_UP_CHANNEL_ID'), welcomeChannel: id('WELCOME_CHANNEL_ID'), startChannel: id('WELCOME_START_CHANNEL_ID'), logChannel: id('STAFF_LOG_CHANNEL_ID'),
+    welcomeChannel: id('WELCOME_CHANNEL_ID'), startChannel: id('WELCOME_START_CHANNEL_ID'), logChannel: id('STAFF_LOG_CHANNEL_ID'),
   };
   if (settings.welcomeChannel && !settings.startChannel) problems.push('WELCOME_START_CHANNEL_ID is missing');
   if (problems.length) throw new Error(`Settings need fixing:\n- ${problems.join('\n- ')}`);

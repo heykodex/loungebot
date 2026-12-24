@@ -1,9 +1,10 @@
 /** Gives XP for chatting and swaps level roles. Never sees or stores what a message says. */
 import { levelOf } from '../src/levels.mjs';
+import { picture } from './cards.mjs';
 
 const COOLDOWN = 60, ROLE_RETRY = 600, KEEP_AFTER_LEAVING = 90 * 86400;
 
-export function createLevels({ db, actions, settings, now, random = Math.random, warn }) {
+export function createLevels({ db, actions, settings, art, person, now, random = Math.random, warn }) {
   const last = new Map(); // saves asking the database about every message
   let rolesPausedUntil = 0;
   const earned = level => settings.levelRoles.findLast(r => r.level <= level) ?? null;
@@ -28,8 +29,19 @@ export function createLevels({ db, actions, settings, now, random = Math.random,
     }
   }
 
+  /** Tells someone about their new role in a DM. Closed DMs are fine: they still have the role. */
+  async function congratulate(userId, level, role) {
+    const text = `🎉 You reached **level ${level}** in DevLounge and got the **${actions.roleName(role)}** role!`;
+    let message = { embeds: [{ description: text, color: 0x0a9bff }], allowedMentions: { parse: [] } };
+    try {
+      const who = await person(userId);
+      message = picture(await art.drawLevelUp({ ...who, level }), `Level ${level}. Nice work, ${who.name}!`, text);
+    } catch (e) { console.error('level picture', e.message); }
+    await actions.dm(userId, message).catch(e => { if (e.code !== 50007) throw e; });
+  }
+
   return {
-    async onMessage({ userId, channelId, channelIds, roleIds }) {
+    async onMessage({ userId, channelIds, roleIds }) {
       if (channelIds.some(id => settings.noXpChannels.has(id))) return;
       const at = now();
       if (at - (last.get(userId) ?? -Infinity) < COOLDOWN) return;
@@ -45,10 +57,7 @@ export function createLevels({ db, actions, settings, now, random = Math.random,
       const added = await syncRoles(userId, roleIds, level);
       const reward = settings.levelRoles.find(r => r.level > before && r.level <= level);
       if (!added || !reward) return;
-      await actions.send(settings.levelChannel ?? channelId, {
-        embeds: [{ description: `🎉 <@${userId}> reached **level ${level}** and got <@&${reward.role}>!`, color: 0x0a9bff }],
-        allowedMentions: { parse: [] },
-      });
+      await congratulate(userId, level, reward.role);
     },
     /** Someone who comes back keeps their XP and gets their role back. */
     async onJoin(userId) {

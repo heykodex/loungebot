@@ -7,7 +7,7 @@ Discord only reports joins and messages over a connection that stays open, which
 ## 1. Discord
 - **Developer Portal → LoungeBot → Bot:** turn on **Server Members Intent**. Message Content isn't needed.
 - **Server Settings → Roles:** give LoungeBot **Manage Roles**, and drag its role above every level role.
-- In the welcome channel, and wherever people chat, it needs **View Channel**, **Send Messages**, **Embed Links** and **Attach Files**.
+- In the welcome channel, and wherever `/rank` and `/leaderboard` are used, it needs **View Channel**, **Send Messages**, **Embed Links** and **Attach Files**.
 - If Discord's own welcome message is on (Server Settings → Engagement), turn it off.
 
 ## 2. Database
@@ -66,4 +66,4 @@ sudo systemctl restart loungebot-helper
 ```
 
 ## Busy moments
-Drawing an avatar into the GIF takes a few seconds, so people are welcomed one at a time. When more than three are waiting, the next ones get the GIF without an avatar. In a raid it stops posting and tells the staff log channel.
+Drawing a picture takes a few seconds, so they are made one at a time. With too many waiting, `/rank` and `/leaderboard` keep their text. When more than three are waiting, the next welcomes get the GIF without an avatar. In a raid it stops posting and tells the staff log channel.

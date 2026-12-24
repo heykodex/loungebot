@@ -31,7 +31,8 @@ See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by st
 ## How levels behave
 
 - **XP:** 15 to 25 for a message, at most once a minute. Only the amount is stored, never what someone wrote; the helper doesn't ask Discord for message content.
-- **Level roles** are set in `LEVEL_ROLES`. Members have one at a time, and only reaching one is announced, without a ping.
+- **Level roles** are set in `LEVEL_ROLES`. Members have one at a time, and hear about a new one in a DM.
+- **Pictures:** `/rank` and `/leaderboard` answer with text at once, and the helper swaps it for an animated card a few seconds later. If the helper is off, the text stays.
 - **Leaving** hides someone from the leaderboard. Coming back restores their level; after 90 days it is deleted.
 
 ## Develop
