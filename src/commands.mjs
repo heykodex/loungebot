@@ -4,6 +4,7 @@ import { formatDuration } from './duration.mjs';
 import { assertCan, rankOf, RANKS, RANK_NAMES } from './permissions.mjs';
 import { issue, edit, addNote, editNote, getRecord } from './moderation.mjs';
 import { giveawayCommand, giveawayButton } from './giveaways.mjs';
+import { rankCommand, leaderboardCommand } from './levels.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
 const SUB = 1, STRING = 3, INTEGER = 4, BOOLEAN = 5, USER = 6, CHANNEL = 7, ROLE = 8, ATTACHMENT = 11;
@@ -33,6 +34,9 @@ const editing = action => ({
 });
 const rankOption = opt(STRING, 'rank', 'Staff rank', true, { choices: Object.keys(RANKS).map(r => ({ name: RANK_NAMES[RANKS[r]], value: r })) });
 const giveawayMessage = opt(STRING, 'message', 'Link of the giveaway message. Defaults to the latest one in this channel', false, { max_length: 200 });
+
+/** Commands whose reply everyone in the channel sees. All others answer privately. */
+export const PUBLIC_COMMANDS = new Set(['rank', 'leaderboard']);
 
 export const COMMANDS = [
   issuing('warn', 'Warn a member'),
@@ -68,6 +72,8 @@ export const COMMANDS = [
     { type: SUB, name: 'cancel', description: 'Cancel a giveaway without a winner', options: [giveawayMessage] },
   ] },
   { name: 'modlogs', description: 'View a member’s moderation history (staff only)', options: [opt(USER, 'user', 'Member', true)] },
+  { name: 'rank', description: 'See your level, or someone else’s', options: [opt(USER, 'user', 'Member')] },
+  { name: 'leaderboard', description: 'See the most active members' },
   { name: 'staff', description: 'Manage LoungeBot staff ranks', options: [
     { type: SUB, name: 'set', description: 'Give a role or user a rank', options: [rankOption, opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
     { type: SUB, name: 'remove', description: 'Remove a rank from a role or user', options: [opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
@@ -185,7 +191,7 @@ async function viewAlts(ctx, actor, interaction, o) {
   return { ...simple(`Alt accounts · ${escapeMd(interaction.data.resolved?.users?.[id]?.username ?? id)}`, clip(lines.join('\n'), 4000), alts.length || mine ? COLORS.warn : COLORS.ok), allowed_mentions: { parse: [] } };
 }
 
-/** Runs a slash command and returns the (ephemeral) reply. */
+/** Runs a slash command and returns the reply. */
 export async function runCommand(ctx, interaction) {
   const actor = await actorFrom(ctx, interaction);
   const { name } = interaction.data;
@@ -238,6 +244,8 @@ export async function runCommand(ctx, interaction) {
     return giveawayCommand(ctx, actor, interaction, sub.name, options(sub.options));
   }
   if (name === 'modlogs') return historyPage(ctx, actor, targetFrom(interaction, o.user).id, 0);
+  if (name === 'rank') return rankCommand(ctx, interaction, o.user);
+  if (name === 'leaderboard') return leaderboardCommand(ctx, interaction);
   if (name === 'staff') return staffCommand(ctx, actor, interaction);
   throw new UserError('Unknown command.');
 }

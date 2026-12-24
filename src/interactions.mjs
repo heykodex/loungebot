@@ -1,5 +1,5 @@
 /** Discord's HTTP interactions endpoint. */
-import { runCommand, runComponent } from './commands.mjs';
+import { PUBLIC_COMMANDS, runCommand, runComponent } from './commands.mjs';
 import { simple, COLORS } from './embeds.mjs';
 import { UserError } from './util.mjs';
 
@@ -41,6 +41,7 @@ export async function handleInteraction(ctx, request, waitUntil) {
     await ctx.discord.editReply(ctx.config.appId, interaction.token, reply).catch(e => console.error('reply failed', e.message));
   })();
   waitUntil(work);
+  if (command && PUBLIC_COMMANDS.has(interaction.data.name)) return json({ type: 5 });
   // Everyone shares the giveaway message, so its button answers privately instead of changing it.
   const privately = command || interaction.data.custom_id.startsWith('gw:enter:');
   return json(privately ? { type: 5, data: { flags: 64 } } : { type: 6 });

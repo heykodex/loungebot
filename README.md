@@ -9,6 +9,7 @@ The website that shows modlogs, handles Discord sign-in and runs the staff porta
 - Every warning, mute and ban needs evidence (an image or a link) and gets a **Modlog** with a private link. The member receives a DM with that link. Staff notes never reach the member.
 - Mutes and bans expire on their own; a job runs every minute and retries failed unbans.
 - `/giveaway start|end|reroll|cancel`, for Head Staff, Management and the Event Team. Members press **Enter**, and the same job draws the winners.
+- `/rank` and `/leaderboard`, for everyone. Levels and welcome messages come from the [helper](docs/HELPER.md), a small program that runs next to the Worker.
 - Permissions are by rank and checked on every command and every button press.
 
 See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by step, without a custom domain.
@@ -27,6 +28,12 @@ See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by st
 - **Entries** are deleted 30 days after a giveaway ends. The giveaway and its winners stay.
 - The bot doesn't hand out prizes.
 
+## How levels behave
+
+- **XP:** 15 to 25 for a message, at most once a minute. Only the amount is stored, never what someone wrote; the helper doesn't ask Discord for message content.
+- **Level roles** are set in `LEVEL_ROLES`. Members have one at a time, and only reaching one is announced, without a ping.
+- **Leaving** hides someone from the leaderboard. Coming back restores their level; after 90 days it is deleted.
+
 ## Develop
 
 Needs Node 22 or newer.
@@ -40,6 +47,7 @@ npm run check:worker  # bundles the Worker without deploying it
 | Path | Contents |
 | --- | --- |
 | `src/` | The Worker: `app.mjs` (routing), `interactions.mjs`, `commands.mjs`, `moderation.mjs`, `giveaways.mjs`, `evidence.mjs`, `embeds.mjs`, `permissions.mjs` |
+| `helper/` | The always-on part: levels and welcome messages |
 | `migrations/` | Database schema, shared with the website |
 | `scripts/` | `migrate.mjs`, `register-commands.mjs` |
 | `tests/` | End-to-end tests |
@@ -55,7 +63,7 @@ The website and the bot use the same Turso database. `migrations/` is identical 
 
 ## Known limits
 
-- LoungeBot shows as offline in the member list: HTTP-only bots have no gateway connection.
+- LoungeBot shows as online only while the helper runs. Commands work either way.
 - Changes made directly in Discord (a manual unban or unmute) don't update records. Use `/edit ... revoke`.
 - Storing large images may exceed the CPU limit of the Workers free plan.
 - Foreign keys are declared, but the app doesn't rely on the database enforcing them.
