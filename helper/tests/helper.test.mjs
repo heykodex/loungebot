@@ -102,7 +102,7 @@ test('joins, messages and leaving, over a real connection', async t => {
 
   // What the Worker's /rank reply looks like from here: an empty message, then its text.
   const answer = { id: '888000000000000001', channel_id: CHAT, guild_id: GUILD, type: 20, author: { id: BOT, username: 'LoungeBot', bot: true }, content: '', embeds: [], attachments: [], mentions: [], mention_roles: [], timestamp: new Date().toISOString() };
-  const embeds = [{ type: 'rich', title: 'Level 5', url: `https://devlounge.cc/#rank-${ANN}` }];
+  const embeds = [{ type: 'rich', title: 'Level 5', url: `https://devlounge.cc/#rank-${ANN}-1` }];
   discord.emit('MESSAGE_CREATE', { ...answer, flags: 128 });
   discord.emit('MESSAGE_UPDATE', { ...answer, embeds });
   discord.emit('MESSAGE_UPDATE', { ...answer, embeds });
@@ -112,6 +112,12 @@ test('joins, messages and leaving, over a real connection', async t => {
   await until(async () => await row(BOB), 'the last message');
   assert.equal(discord.to('PATCH', patch).length, 1);
   assert.ok(discord.to('PATCH', patch)[0].path.endsWith(answer.id) && discord.to('PATCH', patch)[0].body.toString('latin1').includes('GIF89a-rank'));
+  // Turning a page: only the buttons say so. The rest of the message is a picture already.
+  const button = (custom_id, label) => ({ type: 2, style: 2, label, custom_id, disabled: true });
+  discord.emit('MESSAGE_UPDATE', { ...answer, id: '888000000000000003', embeds: [{ type: 'rich', image: { url: 'https://cdn.discordapp.com/x.gif' } }], components: [{ type: 1, components: [button(`lbgo:${ANN}:1`, 'Loading page 1...')] }] });
+  await until(() => discord.to('PATCH', patch).length === 2, 'the leaderboard picture');
+  assert.ok(discord.to('PATCH', patch)[1].body.toString('latin1').includes('GIF89a-board'));
+  drawn.pop();
   assert.deepEqual([drawn.at(-1)[1].level, drawn.at(-1)[1].name], [5, 'ann']);
   const { xp } = await row(ANN);
   assert.ok(xp >= 1164 && xp <= 1174, 'only the one ordinary message counted');
@@ -145,7 +151,7 @@ test('cards have the person’s avatar in every frame', { concurrency: true }, a
 
 test('the leaderboard has everyone’s avatar next to their name', async () => {
   const [r, g] = await Promise.all([square('#ff2020'), square('#20c040')]);
-  const gif = await art.drawLeaderboard(Array.from({ length: 10 }, (_, i) => ({ avatar: i % 2 ? g : r, name: `n${i}`, level: 9 })));
+  const gif = await art.drawLeaderboard({ page: 113, pages: 120, people: Array.from({ length: 10 }, (_, i) => ({ avatar: i % 2 ? g : r, name: `n${i}`, level: 9, place: 1121 + i })) });
   await Promise.all([everyFrame(gif, 48, 116, 127, red), everyFrame(gif, 48, 116, 127 + 9 * 56, green)]);
 });
 

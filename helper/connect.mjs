@@ -43,7 +43,7 @@ export function connect({ db, settings, art, avatar, rest, now = () => Math.floo
   const on = (event, handler) => client.on(event, async value => { try { await handler(value); } catch (e) { console.error(event, e.message); } });
 
   // The bot's own answers to /rank and /leaderboard arrive as messages too, first empty and then filled in.
-  const reply = m => { if (m.author?.id === client.user.id && ours(m.guild)) return cards.onReply({ messageId: m.id, channelId: m.channelId, url: m.embeds[0]?.url }); };
+  const reply = m => { if (m.author?.id === client.user.id && ours(m.guild)) return cards.onReply({ messageId: m.id, channelId: m.channelId, message: { embeds: m.embeds, components: m.components } }); };
   client.on(Events.MessageUpdate, (_before, m) => Promise.resolve(reply(m)).catch(e => console.error('card', e.message)));
 
   on(Events.MessageCreate, m => {

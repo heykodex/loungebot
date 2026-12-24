@@ -50,16 +50,17 @@ export const drawRank = ({ avatar, name, level, into, needed, place }) => card(C
   + line(`${n(into)} / ${n(needed)} XP`, { x: 82, y: 276, size: 26, fill: GREY }), avatar);
 
 const MEDALS = ['#ffd257', '#d3dce6', '#e59a5b'];
-/** `people`: up to ten of { avatar, name, level }, best first. */
-export const drawLeaderboard = people => inTurn(() => {
+/** `people`: up to ten of { avatar, name, level, place }, best first. */
+export const drawLeaderboard = ({ people, page, pages }) => inTurn(() => {
   let svg = line('LEADER', { x: 36, y: 74, size: 52, fill: WHITE, weight: 'black' }) + line('BOARD', { x: 36 + widthOf('LEADER', 52, 'black'), y: 74, size: 52, fill: BLUE, weight: 'black' });
+  if (pages > 1) svg += line(`${n(page)} / ${n(pages)}`, { x: 766, y: 66, size: 24, fill: GREY, align: 'right' });
   const faces = [];
   svg += `<rect x="32" y="98" width="736" height="${people.length * 56 + 4}" rx="18" fill="#070a10" fill-opacity=".8"/>`;
   people.forEach((p, i) => {
     const y = 102 + i * 56, name = fit(p.name, 26, 420);
     if (i) svg += `<rect x="52" y="${y - 3}" width="696" height="1" fill="#ffffff" fill-opacity=".08"/>`;
-    svg += line(String(i + 1), { x: 64, y: y + 34, size: 26, fill: MEDALS[i] ?? GREY, weight: 'black', align: 'center' })
-      + `<circle cx="116" cy="${y + 25}" r="21" fill="${MEDALS[i] ?? '#2b3a4d'}"/>`
+    svg += line(String(p.place), { x: 63, y: y + 34, size: p.place > 999 ? 17 : p.place > 99 ? 22 : 26, fill: MEDALS[p.place - 1] ?? GREY, weight: 'black', align: 'center' })
+      + `<circle cx="116" cy="${y + 25}" r="21" fill="${MEDALS[p.place - 1] ?? '#2b3a4d'}"/>`
       + line(name, { x: 152, y: y + 34, size: 26, fill: WHITE })
       + line(`Level ${p.level}`, { x: 748, y: y + 34, size: 24, fill: '#7cc8ff', align: 'right' });
     faces.push({ avatar: p.avatar, size: 38, x: 97, y: y + 6 });

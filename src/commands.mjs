@@ -4,7 +4,7 @@ import { formatDuration } from './duration.mjs';
 import { assertCan, rankOf, RANKS, RANK_NAMES } from './permissions.mjs';
 import { issue, edit, addNote, editNote, getRecord } from './moderation.mjs';
 import { giveawayCommand, giveawayButton } from './giveaways.mjs';
-import { rankCommand, leaderboardCommand } from './levels.mjs';
+import { rankCommand, leaderboardCommand, turnPage } from './levels.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
 const SUB = 1, STRING = 3, INTEGER = 4, BOOLEAN = 5, USER = 6, CHANNEL = 7, ROLE = 8, ATTACHMENT = 11;
@@ -257,6 +257,7 @@ export async function runComponent(ctx, interaction) {
   const actor = await actorFrom(ctx, interaction);
   const [kind, a, b] = interaction.data.custom_id.split(':');
   if (kind === 'ml' && /^\d+$/.test(a)) return historyPage(ctx, actor, a, Number(b) || 0);
+  if (kind === 'lb' && /^\d+$/.test(b)) return turnPage(ctx, interaction, a, Number(b));
   if (kind === 'gw' && (a === 'enter' || a === 'leave') && RECORD_ID.test(b)) return giveawayButton(ctx, interaction, a, b);
   if (kind === 'note') {
     assertCan(actor.rank, 'note');

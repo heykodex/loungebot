@@ -96,26 +96,118 @@ test('closed DMs still get the role, and a broken picture still gets the text', 
   assert.equal(plain.log.sent[0].files, undefined);
 });
 
-test('/rank and /leaderboard replies become pictures, once', async () => {
-  const w = await world(), edits = [], seen = [];
+/** Pretends to be the helper for one bot message: `show` is Discord reporting the message as it now looks. */
+async function gallery(people) {
+  const w = await world(), db = wrap(w.t.client), edits = [], drawn = [];
+  for (let i = 0; i < people; i++) await db.exec('INSERT INTO member_levels VALUES (?,?,0,NULL)', [String(700 + i), 90000 - i]);
+  let broken = false, gate = null;
+  const draw = kind => async p => { await gate; if (broken) throw new Error('no'); drawn.push(p); return `${kind}:${p.page ?? p.level}`; };
   const cards = createCards({
-    db: wrap(w.t.client), person: async id => ({ name: `n${id}`, avatar: 'a' }),
-    actions: { edit: async (channel, message, payload) => { edits.push({ channel, message, ...payload }); } },
-    art: { drawRank: async p => { seen.push(p); return 'rank'; }, drawLeaderboard: async p => { seen.push(p); return 'board'; } },
+    db, person: async id => ({ name: `n${id}`, avatar: 'a' }), art: { drawRank: draw('rank'), drawLeaderboard: draw('board') },
+    actions: { edit: async (_channel, id, payload) => { edits.push({ id, ...payload }); } },
   });
-  for (let i = 0; i < 11; i++) await w.t.client.execute({ sql: 'INSERT INTO member_levels VALUES (?,?,0,NULL)', args: [String(700 + i), 9000 - i] });
-  await w.setXp(xpTo(3) + 100);
-  const url = (await w.t.command('other', 'rank')).embeds[0].url;
-  await cards.onReply({ messageId: 'm1', channelId: 'c', url });
-  await cards.onReply({ messageId: 'm1', channelId: 'c', url });
-  assert.equal(edits.length, 1);
-  assert.deepEqual([edits[0].message, edits[0].files[0].attachment, seen[0].level, seen[0].place, seen[0].into], ['m1', 'rank', 3, 12, 100]);
-  assert.equal(edits[0].embeds[0].url, undefined, 'the finished picture is never drawn again');
-  await cards.onReply({ messageId: 'm2', channelId: 'c', url: (await w.t.command('other', 'leaderboard')).embeds[0].url });
-  assert.equal(seen[1].length, 10);
-  assert.equal(edits[1].embeds[0].description, `**12.** <@${ME}> · Level 3`);
-  for (const no of [undefined, 'https://devlounge.cc/', 'https://devlounge.cc/#rank-x']) await cards.onReply({ messageId: 'm3', channelId: 'c', url: no });
-  assert.equal(edits.length, 2);
+  const press = async (as, id, message) => {
+    const i = { ...w.t.interaction(as, { custom_id: id, component_type: 2 }, 3), message };
+    const before = w.t.discord.replies.length, ack = await (await w.t.signed(i)).json();
+    return { ack, reply: w.t.discord.replies.length > before ? w.t.discord.replies.at(-1) : null };
+  };
+  return { w, edits, drawn, press, show: (message, messageId = 'm') => cards.onReply({ messageId, channelId: 'c', message }), breakArt: v => { broken = v; }, hold: p => { gate = p; } };
+}
+const buttons = m => m.components[0].components;
+
+test('/rank replies become a picture, once', async () => {
+  const g = await gallery(11);
+  await g.w.setXp(xpTo(3) + 100);
+  const reply = await g.w.t.command('other', 'rank');
+  await Promise.all([g.show(reply), g.show(reply)]);
+  assert.equal(g.edits.length, 1);
+  assert.equal(g.edits[0].files[0].attachment, 'rank:3');
+  assert.deepEqual([g.drawn[0].place, g.drawn[0].into], [12, 100]);
+  await g.show(g.edits[0]);
+  for (const url of [undefined, 'https://devlounge.cc/', 'https://devlounge.cc/#rank-x-1']) await g.show({ embeds: [{ url }] });
+  assert.equal(g.edits.length, 1, 'the finished picture is never drawn again');
+});
+
+test('the leaderboard has pages, and the picture stays up while the next one loads', async () => {
+  const g = await gallery(23);
+  await g.w.setXp(50); // last: place 24
+  const first = await g.w.t.command('other', 'leaderboard');
+  assert.deepEqual(buttons(first).map(b => [b.label ?? b.emoji.name, b.disabled]), [['◀️', true], ['Page 1 of 3', true], ['▶️', false]]);
+  await g.show(first);
+  const one = g.edits[0];
+  assert.equal(one.files[0].attachment, 'board:1');
+  assert.equal(one.embeds[0].description, `**24.** <@${ME}> · Level 0`);
+  assert.equal(g.drawn[0].people.length, 10);
+
+  const { ack, reply: loading } = await g.press('other', buttons(one)[2].custom_id, one);
+  assert.deepEqual(ack, { type: 6 });
+  assert.deepEqual(Object.keys(loading), ['components'], 'only the buttons change');
+  assert.equal(buttons(loading)[1].label, 'Loading page 2...');
+  await g.show({ ...one, ...loading });
+  const two = g.edits[1];
+  assert.deepEqual([two.files[0].attachment, g.drawn[1].people[0].place, buttons(two)[1].label], ['board:2', 11, 'Page 2 of 3']);
+
+  const { reply: more } = await g.press('other', buttons(two)[2].custom_id, two);
+  await g.show({ ...two, ...more });
+  const three = g.edits[2];
+  assert.equal(g.drawn[2].people.length, 4);
+  assert.equal(three.embeds[0].description, undefined, 'they are on this page themselves');
+  assert.deepEqual(buttons(three).map(b => b.disabled), [false, true, true]);
+
+  const { reply: back } = await g.press('other', buttons(three)[0].custom_id, three);
+  await g.show({ ...three, ...back });
+  assert.equal(g.edits[3].files[0].attachment, 'board:2');
+  assert.equal(g.drawn.length, 3, 'a page that was just drawn is reused');
+  const many = new Set([one, two, three].flatMap(m => buttons(m).map(b => b.custom_id)));
+  assert.ok([...many].every(id => id.length <= 100));
+});
+
+test('only the person who opened a leaderboard turns its pages', async () => {
+  const g = await gallery(23);
+  const first = await g.w.t.command('other', 'leaderboard');
+  const { ack, reply } = await g.press('troll', buttons(first)[2].custom_id, first);
+  assert.equal(ack.data.flags, 64);
+  assert.match(ack.data.content, /get your own/);
+  assert.equal(reply, null, 'the message stays as it is');
+});
+
+test('pages work as text when the helper is off or can’t draw', async () => {
+  const g = await gallery(23);
+  const first = await g.w.t.command('other', 'leaderboard');
+  const { reply: text } = await g.press('other', buttons(first)[2].custom_id, first);
+  assert.match(text.embeds[0].description, /^\*\*11\.\*\* <@710>/);
+  assert.deepEqual(text.attachments, []);
+
+  await g.show(first);
+  const { reply: loading } = await g.press('other', buttons(g.edits[0])[2].custom_id, g.edits[0]);
+  const stuck = { ...g.edits[0], ...loading }; // the helper stops here
+  const { reply: again } = await g.press('other', buttons(stuck)[2].custom_id, stuck);
+  assert.match(again.embeds[0].description, /^\*\*21\.\*\*/, 'a second press gives the text instead of waiting forever');
+
+  g.breakArt(true);
+  await g.show(stuck);
+  const fallback = g.edits.at(-1);
+  assert.match(fallback.embeds[0].description, /^\*\*11\./);
+  assert.deepEqual([fallback.attachments, buttons(fallback)[1].label], [[], 'Page 2 of 3']);
+  await g.show(fallback);
+  assert.equal(g.edits.length, 2, 'and it doesn’t keep trying');
+});
+
+test('pressing quickly ends on the last page asked for', async () => {
+  const g = await gallery(43);
+  await g.show(await g.w.t.command('other', 'leaderboard'));
+  let go; g.hold(new Promise(r => { go = r; }));
+  const ask = async page => ({ ...g.edits[0], components: [{ components: [{ custom_id: `lbgo:${ME}:${page}` }] }] });
+  const all = [g.show(await ask(2)), g.show(await ask(3)), g.show(await ask(4))];
+  go(); await Promise.all(all);
+  assert.deepEqual(g.edits.slice(1).map(e => e.files[0].attachment), ['board:4']);
+});
+
+test('one page needs no buttons, and a page that is gone becomes the last one', async () => {
+  const g = await gallery(3);
+  assert.deepEqual((await g.w.t.command('other', 'leaderboard')).components, []);
+  const { reply } = await g.press('other', `lb:${ME}:9`, { embeds: [{}] });
+  assert.match(reply.embeds[0].description, /🥇/);
 });
 
 test('names that the font can’t draw become the username', () => {

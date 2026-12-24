@@ -1,5 +1,6 @@
 /** Discord's HTTP interactions endpoint. */
 import { PUBLIC_COMMANDS, runCommand, runComponent } from './commands.mjs';
+import { notTheirs } from './levels.mjs';
 import { simple, COLORS } from './embeds.mjs';
 import { UserError } from './util.mjs';
 
@@ -25,6 +26,9 @@ export async function handleInteraction(ctx, request, waitUntil) {
   if (!command && interaction.type !== 3) return json({ error: 'unsupported' }, 400);
   if (interaction.guild_id !== ctx.config.guildId || !interaction.member)
     return json({ type: 4, data: { flags: 64, content: 'LoungeBot only works inside the DevLounge server.' } });
+
+  if (!command && interaction.data.custom_id.startsWith('lb:') && notTheirs(interaction))
+    return json({ type: 4, data: { flags: 64, content: 'Only the person who opened this leaderboard can turn its pages. Use `/leaderboard` to get your own.' } });
 
   // Discord may redeliver; a command must never run twice.
   const fresh = await ctx.db.exec('INSERT OR IGNORE INTO interactions (id, created_at) VALUES (?,?)', [interaction.id, ctx.now()]);
