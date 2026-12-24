@@ -25,7 +25,7 @@ Open this with your Application ID. `1099511627780` is Ban Members plus Moderate
 
 `https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot+applications.commands&permissions=1099511627780`
 
-In **Server Settings → Roles**, drag the LoungeBot role **above every role it needs to moderate**. If you use a staff log channel, let the bot view and post in it.
+In **Server Settings → Roles**, drag the LoungeBot role **above every role it needs to moderate**. If you use a staff log channel, let the bot view and post in it. For giveaways it needs View Channel, Send Messages and Embed Links in that channel.
 
 ## 4. Deploy from this repository
 In the Cloudflare dashboard: **Workers & Pages → Create → Import a repository**, choose `heykodex/loungebot`. Keep the Worker name **`loungebot`** (it must match `name` in `wrangler.jsonc`) and the default deploy command `npx wrangler deploy`. Cloudflare builds and deploys on every push to `main`.
@@ -43,7 +43,7 @@ Worker → **Settings → Variables and Secrets**. Add these as **Secrets**:
 | `DISCORD_GUILD_ID` | Your server ID |
 | `TURSO_DATABASE_URL` | From step 1 |
 | `TURSO_AUTH_TOKEN` | From step 1 |
-| `EVENT_TEAM_ROLE_IDS` | Optional. Comma-separated Discord role IDs of the Event Team, who may use `/view alts` alongside moderators |
+| `EVENT_TEAM_ROLE_IDS` | Optional. Comma-separated Discord role IDs of the Event Team, who may use `/view alts` alongside moderators, and `/giveaway` |
 | `VERIFY_URL` | Optional. Where the verification button points. Defaults to `https://verify.` plus your `SITE_URL` host |
 | `MANAGEMENT_USER_IDS` | Your Discord user ID (comma-separate several) |
 | `STAFF_LOG_CHANNEL_ID` | Optional: channel for DM failures and stuck unbans |
@@ -70,7 +70,7 @@ Then, with a test account: `/warn` it, check its DM, `/edit warn` it, and check 
 | --- | --- |
 | Moderator | warn, mute, note, view modlogs |
 | Senior Moderator | also ban; edit, lift and re-time their own records and lower ranks' |
-| Head Staff | also edit anyone's records |
+| Head Staff | also edit anyone's records; `/giveaway` |
 | Management | also `/staff` |
 
 Staff can't act on themselves, the server owner, bots, or anyone of their rank or higher.

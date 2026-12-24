@@ -8,6 +8,7 @@ The website that shows modlogs, handles Discord sign-in and runs the staff porta
 
 - Every warning, mute and ban needs evidence (an image or a link) and gets a **Modlog** with a private link. The member receives a DM with that link. Staff notes never reach the member.
 - Mutes and bans expire on their own; a job runs every minute and retries failed unbans.
+- `/giveaway start|end|reroll|cancel`, for Head Staff, Management and the Event Team. Members press **Enter**, and the same job draws the winners.
 - Permissions are by rank and checked on every command and every button press.
 
 See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by step, without a custom domain.
@@ -18,6 +19,13 @@ See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by st
 - **Bans:** the DM is sent before the ban, because Discord blocks it afterwards. If the ban then fails, a correction follows.
 - **Edits:** a new duration counts from when the action was issued. Previous values are always kept.
 - **Ranks:** see the table in [docs/SETUP.md](docs/SETUP.md#ranks). The rules live in `src/permissions.mjs`.
+
+## How giveaways behave
+
+- **One entry per person:** linked alt accounts count as one, on entry and again at the draw. The host can't enter.
+- **The draw** uses the platform's secure random numbers and skips anyone who left or no longer has the required role. If Discord is down, it waits and tries again.
+- **Entries** are deleted 30 days after a giveaway ends. The giveaway and its winners stay.
+- The bot doesn't hand out prizes.
 
 ## Develop
 
@@ -31,7 +39,7 @@ npm run check:worker  # bundles the Worker without deploying it
 
 | Path | Contents |
 | --- | --- |
-| `src/` | The Worker: `app.mjs` (routing), `interactions.mjs`, `commands.mjs`, `moderation.mjs`, `evidence.mjs`, `embeds.mjs`, `permissions.mjs` |
+| `src/` | The Worker: `app.mjs` (routing), `interactions.mjs`, `commands.mjs`, `moderation.mjs`, `giveaways.mjs`, `evidence.mjs`, `embeds.mjs`, `permissions.mjs` |
 | `migrations/` | Database schema, shared with the website |
 | `scripts/` | `migrate.mjs`, `register-commands.mjs` |
 | `tests/` | End-to-end tests |

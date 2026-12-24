@@ -35,6 +35,7 @@ export function createDiscord({ token, fetcher, sleep = ms => new Promise(r => s
       return call('POST', `/channels/${channel.id}/messages`, { body: payload });
     },
     send: (channel, payload) => call('POST', `/channels/${channel}/messages`, { body: payload }),
+    editMessage: (channel, message, payload) => call('PATCH', `/channels/${channel}/messages/${message}`, { body: payload }),
     editReply: (appId, interactionToken, payload) => call('PATCH', `/webhooks/${appId}/${interactionToken}/messages/@original`, { body: payload, auth: false }),
   };
 }
