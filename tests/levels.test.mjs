@@ -274,7 +274,7 @@ function door(render = async url => `face:${url}`) {
   let clock = 0, hold = null;
   const w = createWelcome({
     actions: { send: async (channel, payload) => { await hold; sent.push({ channel, ...payload }); } }, now: () => clock, render, plain: 'plain', warn: async x => { warnings.push(x); },
-    settings: { welcomeChannel: '1', startChannel: '1583573907297017977' },
+    settings: { welcomeChannel: '1', startChannel: '555000000000000005' },
   });
   return { sent, warnings, join: id => w.onJoin({ userId: id, avatarUrl: `u${id}` }), wait: s => { clock += s; }, hold: p => { hold = p; } };
 }
@@ -283,7 +283,7 @@ test('the welcome has the person’s own avatar and the exact text', async () =>
   const d = door();
   await d.join('42');
   const [m] = d.sent;
-  assert.equal(m.embeds[0].description, 'Welcome <@42> to DevLounge. Please head over to <#1583573907297017977> to get started!');
+  assert.equal(m.embeds[0].description, 'Welcome <@42> to DevLounge. Please head over to <#555000000000000005> to get started!');
   assert.deepEqual(m.files, [{ attachment: 'face:u42', name: 'welcome.gif' }]);
   assert.deepEqual(m.allowedMentions, { parse: [] });
   await d.join('42');
