@@ -19,7 +19,7 @@ export async function setup() {
   const url = `file:${join(dir, 'db.sqlite')}`;
   const client = createClient({ url });
   // The bot's own database requests, to check the free limit.
-  const used = { database: 0 };
+  const used = { database: 0, sleep: async () => {} };
   const botClient = { execute: (...a) => { used.database++; return client.execute(...a); }, batch: (...a) => { used.database++; return client.batch(...a); } };
   for (const file of readdirSync(join(root, 'migrations')).sort()) await client.executeMultiple(readFileSync(join(root, 'migrations', file), 'utf8'));
 
@@ -29,7 +29,7 @@ export async function setup() {
   const discord = {
     calls: [], webCalls: [], web: () => Response.json({ ok: false, error: 'no stub' }), dms: [], replies: [], channel: [], closedDms: new Set(), failures: new Map(),
     members: new Map(Object.entries({ owner: [], boss: [], mod: [ROLES.mod], senior: [ROLES.senior], troll: [], other: [] }).map(([k, roles]) => [USERS[k][0], roles])),
-    places: [], written: new Map(), invitesPaused: null, joinFlags: 0, roleNames: [], timeouts: new Map(), bans: new Set(), files: new Map(),
+    servers: new Map(), invites: new Map(), places: [], written: new Map(), invitesPaused: null, joinFlags: 0, roleNames: [], timeouts: new Map(), bans: new Set(), files: new Map(),
     did: (method, pattern) => discord.calls.filter(c => c.method === method && pattern.test(c.path)),
   };
   const reply = (body, status = 200) => status === 204 ? new Response(null, { status }) : Response.json(body, { status });
@@ -53,6 +53,11 @@ export async function setup() {
     if ((m = path.match(/^\/users\/(\d+)$/))) {
       const found = Object.values(USERS).find(([id]) => id === m[1]);
       return found ? reply({ id: found[0], username: found[1], global_name: null, avatar: null }) : reply({ code: 10013 }, 404);
+    }
+    if ((m = path.match(/^\/invites\/([\w-]+)$/))) return discord.invites.has(m[1]) ? reply(discord.invites.get(m[1])) : reply({ code: 10006 }, 404);
+    if ((m = path.match(/^\/guilds\/(\d+)\/members\/(\d+)$/)) && m[1] !== GUILD) { // another server: a set of members, or the bot isn't in it
+      const there = discord.servers.get(m[1]);
+      return !there ? reply({ code: 50001 }, 403) : there.has(m[2]) ? reply({ user: { id: m[2] }, roles: [] }) : reply({ code: 10007 }, 404);
     }
     if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)$/))) {
       if (!discord.members.has(m[1])) return reply({ code: 10007 }, 404);
@@ -98,7 +103,7 @@ export async function setup() {
     DISCORD_APP_ID: APP, DISCORD_PUBLIC_KEY: publicKey, DISCORD_BOT_TOKEN: 'bot-secret', DISCORD_GUILD_ID: GUILD,
     TURSO_DATABASE_URL: url, SITE_URL: SITE, MANAGEMENT_USER_IDS: USERS.boss[0],
   };
-  const app = createApp({ createClient: () => botClient, fetcher, now: () => clock, sleep: async () => {} });
+  const app = createApp({ createClient: () => botClient, fetcher, now: () => clock, sleep: ms => used.sleep(ms) });
   const pending = [];
   const execution = { waitUntil: p => pending.push(p) };
   const settle = async () => { while (pending.length) await pending.shift(); };

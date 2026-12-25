@@ -285,3 +285,135 @@ test('the shuffle is fair', () => {
   for (let i = 0; i < 20000; i++) first[shuffle([0, 1, 2, 3, 4])[0]]++;
   for (const n of first) assert.ok(Math.abs(n - 4000) < 400, String(first));
 });
+
+const THERE = '910000000000000001', INVITE = 'https://discord.gg/knight';
+async function sponsored(members = []) {
+  const w = await world(), { discord } = w.t;
+  discord.invites.set('knight', { guild: { id: THERE, name: 'Knight *HQ*' }, expires_at: null });
+  discord.servers.set(THERE, new Set(members.map(m => USERS[m][0])));
+  return { ...w, discord, there: discord.servers.get(THERE) };
+}
+
+test('another server: people join it first, and are checked again at the draw', async () => {
+  const { t, start, press, row, winners, there, edits, discord } = await sponsored(['troll']);
+  const g = await start({ server: `${INVITE}?event=1`, role: VERIFIED });
+  assert.match(text(g.reply), /started/);
+  const [post] = discord.channel, [enter, join] = post.components[0].components;
+  assert.match(text(post), /Members of \[Knight \\\\\*HQ\\\\\*\]\(https:\/\/discord\.gg\/knight\)/);
+  assert.match(text(post), new RegExp(`<@&${VERIFIED}>`));
+  assert.deepEqual([enter.label, join.style, join.label, join.url], ['Enter', 5, 'Join Knight *HQ*', INVITE]);
+  for (const who of ['other', 'troll']) discord.members.set(USERS[who][0], [VERIFIED]);
+  const refused = await press('other', g);
+  assert.match(text(refused), /Join \*\*Knight .* first/);
+  assert.equal(refused.components[0].components[0].url, INVITE);
+  assert.equal((await t.query('SELECT * FROM giveaway_entries')).length, 0);
+  there.add(USERS.other[0]);
+  assert.match(text(await press('other', g)), /You’re in.*DevLounge and/);
+  await press('troll', g);
+  there.delete(USERS.other[0]);
+  t.advance(4 * 86400); await t.cron();
+  assert.deepEqual(await winners(g.id), [USERS.troll[0]]);
+  assert.deepEqual(edits().at(-1).components, []);
+  assert.equal((await row(g.id)).server_id, THERE);
+});
+
+test('another server: a link that can’t work is refused before anything is posted', async () => {
+  const { t, give, discord } = await sponsored();
+  const tryIt = async server => text(await give('boss', 'start', { prize: 'x', duration: '3d', server }));
+  assert.match(await tryIt('knight'), /paste an invite link/);
+  assert.match(await tryIt('https://evil.example/discord.gg/knight'), /paste an invite link/);
+  assert.match(await tryIt('discord.gg/nothing'), /doesn’t work/);
+  discord.invites.set('home', { guild: { id: '900000000000000001', name: 'DevLounge' } });
+  assert.match(await tryIt('discord.gg/home'), /for DevLounge/);
+  discord.invites.set('short', { guild: { id: THERE, name: 'K' }, expires_at: new Date((t.now() + 86400) * 1000).toISOString() });
+  assert.match(await tryIt('https://discord.com/invite/short'), /before the giveaway ends/);
+  discord.servers.clear();
+  assert.match(await tryIt(INVITE), new RegExp(`add it there\\]\\(https://discord\\.com/oauth2/authorize\\?client_id=\\d+&scope=bot&permissions=0&guild_id=${THERE}`));
+  assert.equal(discord.channel.length, 0);
+  assert.equal((await t.query('SELECT * FROM giveaways')).length, 0);
+});
+
+test('another server: if the bot is removed from it, nobody new enters, the draw still happens and staff know', async () => {
+  const { t, start, press, winners, discord } = await sponsored(['other']);
+  t.env.STAFF_LOG_CHANNEL_ID = '555000000000000099';
+  const g = await start({ server: INVITE });
+  await press('other', g);
+  discord.servers.clear();
+  assert.match(text(await press('troll', g)), /can’t check who is in/);
+  t.advance(4 * 86400); await t.cron();
+  assert.deepEqual(await winners(g.id), [USERS.other[0]]);
+  assert.equal(discord.channel.filter(m => /no longer in/.test(m.content ?? '')).length, 1);
+});
+
+test('another server: Discord failing for a moment decides nothing', async () => {
+  const { t, start, press, winners, discord, row } = await sponsored(['other']);
+  const g = await start({ server: INVITE });
+  await press('other', g);
+  t.advance(4 * 86400);
+  discord.failures.set(`GET /guilds/${THERE}`, { status: 500 });
+  await t.cron();
+  assert.equal((await row(g.id)).status, 'active');
+  discord.failures.clear(); await t.cron();
+  assert.deepEqual(await winners(g.id), [USERS.other[0]]);
+});
+
+test('another server: many people who left it don’t use up the free limit', async () => {
+  const { t, start, crowd, winners, there, row, discord } = await sponsored();
+  const g = await start({ server: INVITE }), ids = await crowd(g, 40);
+  there.add(ids[7]);
+  t.advance(4 * 86400);
+  for (let i = 0; i < 5 && (await row(g.id)).status === 'active'; i++) {
+    const before = discord.calls.length + t.used.database;
+    await t.cron();
+    assert.ok(discord.calls.length + t.used.database - before <= 46);
+  }
+  assert.deepEqual(await winners(g.id), [ids[7]]);
+});
+
+test('the winner is drawn when the time is up, without a command', async () => {
+  const { t, start, press, wins, row, edits } = await world();
+  const g = await start({ duration: '1m' }), waits = [];
+  await press('other', g);
+  t.used.sleep = async ms => { waits.push(ms); t.advance(ms / 1000); };
+  t.advance(15);
+  await t.cron();
+  assert.deepEqual(waits, [45_000]);
+  assert.equal(wins().length, 1);
+  assert.equal(Number((await row(g.id)).closed_at), Number(g.ends_at), 'to the second');
+  assert.deepEqual(edits().at(-1).components, []);
+  await t.cron(); await t.cron();
+  assert.equal(wins().length, 1, 'announced once');
+  assert.equal(waits.length, 1, 'no waiting when nothing is about to end');
+});
+
+test('drawing on time: ended by hand or by two runs meanwhile, it still counts once', async () => {
+  const { t, give, start, press, wins, winners } = await world();
+  const g = await start({ duration: '1m' });
+  await press('other', g); await press('troll', g);
+  let wake;
+  const asleep = new Promise(waiting => { t.used.sleep = () => new Promise(r => { wake = r; waiting(); }); });
+  const first = t.app.scheduled({}, t.env, { waitUntil() {} }); // this run is waiting while the rest happens
+  await asleep;
+  t.used.sleep = async () => {};
+  await give('boss', 'end');
+  t.advance(60);
+  wake();
+  await Promise.all([first, t.cron()]);
+  await t.cron();
+  assert.equal(wins().length, 1);
+  assert.equal((await winners(g.id)).length, 1);
+});
+
+test('hosting for someone else: they can’t enter, and staff who enter have no say in who wins', async () => {
+  const { t, give, start, press, wins } = await world();
+  const g = await start({ host: USERS.troll[0], duration: '1d' });
+  assert.match(text(t.discord.channel[0]), new RegExp(`"Hosted by","value":"<@${USERS.troll[0]}>"`));
+  assert.match(text(await press('troll', g)), /hosting this giveaway/);
+  assert.match(text(await press('boss', g)), /You’re in/);
+  assert.match(text(await give('boss', 'end')), /someone else on staff/);
+  await t.client.execute({ sql: 'INSERT INTO alt_links VALUES (?,?,0)', args: [USERS.boss[0], USERS.other[0]] });
+  t.advance(2 * 86400); await t.cron();
+  assert.match(wins()[0].content, new RegExp(`<@${USERS.boss[0]}>! You won.*\\n<@${USERS.troll[0]}> will contact you`));
+  assert.match(text(await give('boss', 'reroll')), /someone else on staff/);
+  assert.match(text(await give('owner', 'reroll')), /Giveaways are for|Nobody else can win/);
+});

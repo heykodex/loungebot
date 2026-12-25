@@ -1,7 +1,7 @@
 /** The bot Worker. Discord calls POST /interactions; a cron trigger expires mutes and bans, ends giveaways, and gives XP, welcomes and raid protection. */
 import { wrap } from './db.mjs';
 import { createDiscord } from './discord.mjs';
-import { runGiveaways } from './giveaways.mjs';
+import { runGiveaways, drawOnTime } from './giveaways.mjs';
 import { handleInteraction } from './interactions.mjs';
 import { handleStaffAction } from './internal.mjs';
 import { housekeeping } from './moderation.mjs';
@@ -12,7 +12,7 @@ const REQUIRED = ['DISCORD_APP_ID', 'DISCORD_PUBLIC_KEY', 'DISCORD_BOT_TOKEN', '
 const TEXT = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
 /** Dependencies are injected so the same code runs in Workers and in tests. */
-export function createApp({ createClient, fetcher = (...a) => fetch(...a), now = () => Math.floor(Date.now() / 1000), clock = now, sleep }) {
+export function createApp({ createClient, fetcher = (...a) => fetch(...a), now = () => Math.floor(Date.now() / 1000), clock = now, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
   function context(env) {
     const missing = REQUIRED.filter(k => !env[k]);
     if (missing.length) return { missing };
@@ -32,7 +32,7 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
     };
     const discord = createDiscord({ token: env.DISCORD_BOT_TOKEN, fetcher: counted, sleep });
     return {
-      config, discord, db, fetch: counted, now, clock, requests: () => requests,
+      config, discord, db, fetch: counted, now, clock, sleep, requests: () => requests, requestLimit: Math.max(50, Number(env.REQUEST_LIMIT) || 0),
       staffLog: async text => {
         console.warn(text);
         if (config.logChannelId) await discord.send(config.logChannelId, { content: text, allowed_mentions: { parse: [] } }).catch(e => console.error('staff log failed', e.message));
@@ -68,10 +68,17 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
       const ctx = context(env);
       if (ctx.missing) return;
       // In order of importance: if one fails or runs out of room, the ones before it are already done.
-      execution.waitUntil((async () => {
-        for (const [name, job] of [['housekeeping', () => housekeeping(ctx)], ['giveaways', () => runGiveaways(ctx)], ['watch', () => watch(ctx, readWatchSettings(env))]])
-          await job().catch(e => console.error(name, e.stack ?? e.message));
-      })());
+      const run = (name, job) => job().catch(e => console.error(name, e.stack ?? e.message));
+      const work = (async () => {
+        await run('housekeeping', () => housekeeping(ctx));
+        const next = await run('giveaways', () => runGiveaways(ctx));
+        const watching = readWatchSettings(env);
+        if (next) watching.settings.requestLimit -= 20; // kept for drawing the winners
+        await run('watch', () => watch(ctx, watching));
+        if (next) await run('giveaway', () => drawOnTime(ctx, next));
+      })();
+      execution.waitUntil(work);
+      await work;
     },
   };
 }

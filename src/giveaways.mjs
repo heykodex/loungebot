@@ -7,6 +7,7 @@ import { explainDiscord } from './discord.mjs';
 
 const MAX_LENGTH = 60 * 86400, MAX_ACTIVE = 10, KEEP_ENTRIES = 30 * 86400;
 const CHECKS_PER_DRAW = 30; // each check is a request to Discord, and a Worker may only make so many
+const CHECKS_WITH_SERVER = 12; // two requests each
 const mention = id => `<@${id}>`;
 const messageUrl = (ctx, g) => `https://discord.com/channels/${ctx.config.guildId}/${g.channel_id}/${g.message_id}`;
 const audit = (actor, action, g, detail, now) => ['INSERT INTO audit_log (actor_discord_id, action, subject_id, detail, created_at) VALUES (?,?,?,?,?)', [actor, `giveaway.${action}`, g.id, detail, now]];
@@ -24,6 +25,17 @@ export function shuffle(list) {
   return out;
 }
 
+const serverName = g => escapeMd(g.server_name);
+const joinButton = g => ({ type: 2, style: 5, label: clip(`Join ${g.server_name}`, 80), url: g.server_invite });
+
+/** Is this person in the other server? null when LoungeBot isn't in that server, so it can't tell. */
+async function inServer(ctx, server, user) {
+  try { return !!(await ctx.discord.getMember(server, user)); } catch (e) {
+    if (e.code === 50001 || e.code === 10004) return null;
+    throw e;
+  }
+}
+
 const winnersOf = async (ctx, g) =>
   (await ctx.db.all('SELECT discord_id FROM giveaway_winners WHERE giveaway_id=? AND replaced_at IS NULL ORDER BY created_at, rowid', [g.id])).map(r => r.discord_id);
 
@@ -36,7 +48,8 @@ function message(g, entries, winners) {
     field('Entries', String(entries)),
     field('Hosted by', mention(g.host_discord_id)),
   ];
-  if (g.required_role_id) fields.push(field('Who can enter', `Members with <@&${g.required_role_id}>`, false));
+  const who = [g.required_role_id && `Members with <@&${g.required_role_id}>`, g.server_id && `Members of [${serverName(g)}](${g.server_invite})`].filter(Boolean);
+  if (who.length) fields.push(field('Who can enter', who.join('\n'), false));
   if (g.status === 'ended') fields.push(field(winners.length === 1 ? 'Winner' : 'Winners', winners.map(mention).join(', ') || 'Nobody could be drawn.', false));
   return {
     allowed_mentions: { parse: [] },
@@ -47,7 +60,7 @@ function message(g, entries, winners) {
       fields,
       footer: { text: 'DevLounge | Staff never ask for your password or a login code' },
     }],
-    components: active ? [{ type: 1, components: [{ type: 2, style: 1, label: 'Enter', emoji: { name: '🎉' }, custom_id: `gw:enter:${g.id}` }] }] : [],
+    components: active ? [{ type: 1, components: [{ type: 2, style: 1, label: 'Enter', emoji: { name: '🎉' }, custom_id: `gw:enter:${g.id}` }, ...(g.server_id ? [joinButton(g)] : [])] }] : [],
   };
 }
 
@@ -75,16 +88,24 @@ async function candidates(ctx, g) {
 /** Picks up to `need` people who are still here and still allowed. `done` is false if there are more to check. */
 async function pick(ctx, g, need, taken = new Set()) {
   const winners = [], gone = [];
-  let checks = 0, done = true;
+  // Never so many that there is no room left to save and post the result.
+  const most = Math.max(1, Math.min(g.server_id ? CHECKS_WITH_SERVER : CHECKS_PER_DRAW, Math.floor((ctx.requestLimit - 12 - ctx.requests()) / (g.server_id ? 2 : 1))));
+  let checks = 0, done = true, unsure = false;
   for (const { id, person } of await candidates(ctx, g)) {
     if (winners.length === need) break;
     if (taken.has(person)) continue;
-    if (checks++ === CHECKS_PER_DRAW) { done = false; break; }
+    if (checks++ === most) { done = false; break; }
     const member = await ctx.discord.getMember(ctx.config.guildId, id);
     if (!member || (g.required_role_id && !member.roles.includes(g.required_role_id))) { gone.push(id); continue; }
+    if (g.server_id) {
+      const joined = await inServer(ctx, g.server_id, id);
+      if (joined === false) { gone.push(id); continue; }
+      if (joined === null) unsure = true; // they were in it when they entered
+    }
     taken.add(person);
     winners.push(id);
   }
+  if (unsure && done) await ctx.staffLog(`⚠️ LoungeBot is no longer in **${serverName(g)}**, so it couldn’t check if the winner of the giveaway for **${escapeMd(g.prize)}** is still there. Check it before the prize is paid.`);
   return { winners, gone, done };
 }
 const drop = (ctx, g, ids) => ctx.db.exec('DELETE FROM giveaway_entries WHERE giveaway_id=? AND discord_id IN (SELECT value FROM json_each(?))', [g.id, JSON.stringify(ids)]);
@@ -93,7 +114,7 @@ const drop = (ctx, g, ids) => ctx.db.exec('DELETE FROM giveaway_entries WHERE gi
 async function draw(ctx, g, actor) {
   const { winners, gone, done } = await pick(ctx, g, g.winner_count);
   if (!done) { await drop(ctx, g, gone); return false; } // people who left aren't checked twice
-  const now = ctx.now(), drawId = randomId();
+  const now = ctx.clock(), drawId = randomId();
   await ctx.db.batch([
     ["UPDATE giveaways SET status='ended', closed_at=?, draw_id=?, stale=1 WHERE id=? AND status='active'", [now, drawId, g.id]],
     ['INSERT INTO giveaway_winners (giveaway_id, discord_id, created_at) SELECT g.id, w.value, ? FROM giveaways g, json_each(?) w WHERE g.id=? AND g.draw_id=?', [now, JSON.stringify(winners), g.id, drawId]],
@@ -123,7 +144,7 @@ async function announce(ctx, id) {
   }
 }
 
-/** The every-minute job. One giveaway failing never holds up another. */
+/** The every-minute job. One giveaway failing never holds up another. Returns the next one that ends before the job runs again. */
 export async function runGiveaways(ctx) {
   const now = ctx.now();
   const each = async (sql, args, work) => {
@@ -137,6 +158,16 @@ export async function runGiveaways(ctx) {
     ['DELETE FROM giveaway_entries WHERE giveaway_id IN (SELECT id FROM giveaways WHERE closed_at<?)', [now - KEEP_ENTRIES]],
     ['DELETE FROM giveaways WHERE message_id IS NULL AND created_at<?', [now - 600]], // never got posted
   ]);
+  return ctx.db.one("SELECT id, ends_at FROM giveaways WHERE status='active' AND message_id IS NOT NULL AND ends_at>? AND ends_at<=? ORDER BY ends_at LIMIT 1", [now, now + 60]);
+}
+
+/** Waits for a giveaway that ends within the minute, so the winners are drawn on time. If this fails, the next run does it. */
+export async function drawOnTime(ctx, { id, ends_at }) {
+  await ctx.sleep(Math.max(0, ends_at - ctx.clock()) * 1000);
+  const g = await ctx.db.one("SELECT * FROM giveaways WHERE id=? AND status='active' AND ends_at<=?", [id, ctx.clock()]);
+  if (!g || !(await draw(ctx, g, 'system'))) return;
+  await announce(ctx, id);
+  await refresh(ctx, id);
 }
 
 const mayRun = (ctx, actor, interaction) =>
@@ -157,6 +188,20 @@ async function find(ctx, interaction, input, status) {
   return g;
 }
 
+/** The server behind an invite link, once it is certain that LoungeBot can see who is in it. */
+async function findServer(ctx, actor, input, endsAt) {
+  const code = String(input).trim().match(/^<?(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([\w-]{2,100})\/?(?:\?\S*)?>?$/i)?.[1];
+  if (!code) throw new UserError('For `server`, paste an invite link, such as `https://discord.gg/example`.');
+  const invite = await ctx.discord.getInvite(code).catch(e => { throw e.status ? new UserError(explainDiscord(e)) : e; });
+  if (!invite?.guild) throw new UserError('That invite doesn’t work. Ask for a new one that never expires.');
+  const { id, name } = invite.guild;
+  if (id === ctx.config.guildId) throw new UserError('That invite is for DevLounge. People are already here, so leave `server` empty.');
+  if (invite.expires_at && Date.parse(invite.expires_at) / 1000 < endsAt) throw new UserError('That invite stops working before the giveaway ends. Ask for one that never expires.');
+  if ((await inServer(ctx, id, actor.id)) === null)
+    throw new UserError(`LoungeBot can’t see who is in **${escapeMd(name)}** yet. Someone who manages that server has to [add it there](https://discord.com/oauth2/authorize?client_id=${ctx.config.appId}&scope=bot&permissions=0&guild_id=${id}). It needs no permissions. Then run this command again.`);
+  return { server_id: id, server_name: name, server_invite: `https://discord.gg/${code}` };
+}
+
 async function start(ctx, actor, interaction, o) {
   const prize = String(o.prize).trim();
   if (!prize) throw new UserError('Say what the prize is.');
@@ -165,10 +210,12 @@ async function start(ctx, actor, interaction, o) {
   if (seconds > MAX_LENGTH) throw new UserError('Giveaways can run for up to 60 days.');
   const { n } = await ctx.db.one("SELECT COUNT(*) AS n FROM giveaways WHERE status='active'");
   if (Number(n) >= MAX_ACTIVE) throw new UserError(`There are already ${MAX_ACTIVE} giveaways running. End one first.`);
+  if (interaction.data.resolved?.users?.[o.host]?.bot) throw new UserError('A bot can’t host a giveaway.');
   const now = ctx.now();
   const g = {
-    id: randomId(), channel_id: o.channel ?? interaction.channel_id, host_discord_id: actor.id, prize, details: o.details?.trim() || null,
+    id: randomId(), channel_id: o.channel ?? interaction.channel_id, host_discord_id: o.host ?? actor.id, prize, details: o.details?.trim() || null,
     winner_count: o.winners ?? 1, required_role_id: o.role && o.role !== ctx.config.guildId ? o.role : null, status: 'active', created_at: now, ends_at: now + seconds,
+    ...(o.server && await findServer(ctx, actor, o.server, now + seconds)),
   };
   const columns = Object.keys(g);
   await ctx.db.exec(`INSERT INTO giveaways (${columns}) VALUES (${columns.map(() => '?')})`, Object.values(g));
@@ -179,11 +226,20 @@ async function start(ctx, actor, interaction, o) {
     if ([50001, 50013].includes(e.code)) throw new UserError(`I can’t post in <#${g.channel_id}>. Give LoungeBot **View Channel**, **Send Messages** and **Embed Links** there.`);
     throw e.status ? new UserError(explainDiscord(e)) : e;
   }
-  await ctx.db.batch([['UPDATE giveaways SET message_id=? WHERE id=?', [g.message_id, g.id]], audit(actor.id, 'start', g, clip(prize, 200), now)]);
+  await ctx.db.batch([['UPDATE giveaways SET message_id=? WHERE id=?', [g.message_id, g.id]], audit(actor.id, 'start', g, clip(`${g.host_discord_id === actor.id ? '' : `for ${g.host_discord_id}: `}${prize}`, 200), now)]);
   return simple('🎉 Giveaway started', `[Open it](${messageUrl(ctx, g)}). It ends <t:${g.ends_at}:F>, and I’ll draw the winners.`, COLORS.ok);
 }
 
+/** Staff can enter a giveaway someone else hosts, but then they have no say in who wins it. */
+async function mustNotHaveEntered(ctx, actor, g) {
+  const entered = await ctx.db.one(
+    `SELECT 1 AS found FROM giveaway_entries e LEFT JOIN alt_links l ON l.alt_discord_id=e.discord_id
+      WHERE e.giveaway_id=?1 AND COALESCE(l.main_discord_id, e.discord_id)=COALESCE((SELECT main_discord_id FROM alt_links WHERE alt_discord_id=?2), ?2)`, [g.id, actor.id]);
+  if (entered) throw new UserError('You entered this giveaway, so someone else on staff has to do that. It ends by itself when the time is up.');
+}
+
 async function endNow(ctx, actor, g) {
+  if (g.ends_at > ctx.now()) await mustNotHaveEntered(ctx, actor, g);
   await ctx.db.exec("UPDATE giveaways SET ends_at=? WHERE id=? AND status='active' AND ends_at>?", [ctx.now(), g.id, ctx.now()]);
   if (!(await draw(ctx, g, actor.id))) return simple('Ending the giveaway', 'A lot of people who entered have left, so checking takes a little longer. The winners are posted within a few minutes.');
   const posted = await announce(ctx, g.id).then(() => true, e => (console.error('giveaway', g.id, e.message), false));
@@ -193,6 +249,7 @@ async function endNow(ctx, actor, g) {
 }
 
 async function reroll(ctx, actor, g, replace) {
+  await mustNotHaveEntered(ctx, actor, g);
   const current = await winnersOf(ctx, g);
   if (replace && !current.includes(replace)) throw new UserError('That person isn’t a winner of this giveaway.');
   if (!replace && current.length > 1) throw new UserError('This giveaway has several winners. Choose which one to replace with `user`.');
@@ -201,7 +258,7 @@ async function reroll(ctx, actor, g, replace) {
   const before = await ctx.db.all('SELECT w.discord_id AS id, COALESCE(l.main_discord_id, w.discord_id) AS person FROM giveaway_winners w LEFT JOIN alt_links l ON l.alt_discord_id=w.discord_id WHERE w.giveaway_id=?', [g.id]);
   const { winners: [winner], gone, done } = await pick(ctx, g, 1, new Set(before.map(w => w.person)));
   if (!winner) {
-    if (done) throw new UserError('Nobody else can win. Everyone else who entered has left, lost the role or already won.');
+    if (done) throw new UserError('Nobody else can win. Everyone else who entered has left, can’t enter any more or already won.');
     await drop(ctx, g, gone);
     throw new UserError('Many people who entered have left. Run the command again to keep looking.');
   }
@@ -248,6 +305,11 @@ export async function giveawayButton(ctx, interaction, action, id) {
   }
   if (user === g.host_discord_id) throw new UserError('You’re hosting this giveaway, so you can’t enter it.');
   if (g.required_role_id && !(interaction.member.roles ?? []).includes(g.required_role_id)) throw new UserError(`You need the <@&${g.required_role_id}> role to enter.`);
+  if (g.server_id) {
+    const joined = await inServer(ctx, g.server_id, user);
+    if (joined === null) throw new UserError(`I can’t check who is in **${serverName(g)}** right now, so nobody can enter. Please tell <@${g.host_discord_id}>.`);
+    if (!joined) return { ...simple('One more step', `Join **${serverName(g)}** first, then press **Enter** again.`, COLORS.warn), components: [{ type: 1, components: [joinButton(g)] }] };
+  }
   const other = await ctx.db.one(
     `SELECT 1 AS found FROM giveaway_entries e LEFT JOIN alt_links l ON l.alt_discord_id=e.discord_id
       WHERE e.giveaway_id=?1 AND e.discord_id<>?2 AND COALESCE(l.main_discord_id, e.discord_id)=COALESCE((SELECT main_discord_id FROM alt_links WHERE alt_discord_id=?2), ?2)`, [id, user]);
@@ -256,7 +318,7 @@ export async function giveawayButton(ctx, interaction, action, id) {
   const joined = await ctx.db.exec("INSERT OR IGNORE INTO giveaway_entries (giveaway_id, discord_id, created_at) SELECT id, ?, ? FROM giveaways WHERE id=? AND status='active'", [user, now, id]);
   if (joined.rowsAffected) await ctx.db.exec('UPDATE giveaways SET stale=1 WHERE id=?', [id]);
   return {
-    ...simple(joined.rowsAffected ? '🎉 You’re in!' : 'You’re already in', `Good luck! The winner is drawn <t:${g.ends_at}:R>. Stay in the server until then.`, COLORS.ok),
+    ...simple(joined.rowsAffected ? '🎉 You’re in!' : 'You’re already in', `Good luck! The winner is drawn <t:${g.ends_at}:R>. Stay in ${g.server_id ? `DevLounge and **${serverName(g)}**` : 'the server'} until then.`, COLORS.ok),
     components: [{ type: 1, components: [{ type: 2, style: 2, label: 'Leave the giveaway', custom_id: `gw:leave:${id}` }] }],
   };
 }

@@ -24,8 +24,10 @@ See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by st
 
 ## How giveaways behave
 
-- **One entry per person:** linked alt accounts count as one, on entry and again at the draw. The host can't enter.
+- **One entry per person:** linked alt accounts count as one, on entry and again at the draw. The host can't enter. With `host`, someone else is the host, and staff who enter can't end that giveaway early or reroll it.
+- **The end:** the winners are drawn when the time is up, without a command.
 - **The draw** uses the platform's secure random numbers and skips anyone who left or no longer has the required role. If Discord is down, it waits and tries again.
+- **Another server:** with `server`, people have to join that server before they can enter, and still be in it at the draw. LoungeBot has to be in it too, without any permissions. Its commands don't work there.
 - **Entries** are deleted 30 days after a giveaway ends. The giveaway and its winners stay.
 - The bot doesn't hand out prizes.
 
