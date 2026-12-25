@@ -3,6 +3,7 @@ import { PUBLIC_COMMANDS, runCommand, runComponent } from './commands.mjs';
 import { notTheirs } from './levels.mjs';
 import { simple, COLORS } from './embeds.mjs';
 import { UserError } from './util.mjs';
+import { isMarket, reportModal, runMarketCommand, runMarketComponent, runMarketModal } from './marketplace.mjs';
 
 const fromHex = s => new Uint8Array((s.match(/../g) ?? []).map(b => parseInt(b, 16)));
 const json = (body, status = 200) => Response.json(body, { status });
@@ -22,8 +23,8 @@ export async function handleInteraction(ctx, request, waitUntil) {
 
   const interaction = JSON.parse(body);
   if (interaction.type === 1) return json({ type: 1 });
-  const command = interaction.type === 2;
-  if (!command && interaction.type !== 3) return json({ error: 'unsupported' }, 400);
+  const command = interaction.type === 2, modal = interaction.type === 5;
+  if (!command && !modal && interaction.type !== 3) return json({ error: 'unsupported' }, 400);
   if (interaction.guild_id !== ctx.config.guildId || !interaction.member)
     return json({ type: 4, data: { flags: 64, content: 'LoungeBot only works inside the DevLounge server.' } });
 
@@ -34,10 +35,15 @@ export async function handleInteraction(ctx, request, waitUntil) {
   const fresh = await ctx.db.exec('INSERT OR IGNORE INTO interactions (id, created_at) VALUES (?,?)', [interaction.id, ctx.now()]);
   if (!fresh.rowsAffected) return json({ type: 4, data: { flags: 64, content: 'That command was already received.' } });
 
+  const market = isMarket(interaction);
+  // The Report Post button opens a form straight away; the report is sent when the form is submitted.
+  if (market && interaction.type === 3 && interaction.data.custom_id.startsWith('mk:report:')) return json(reportModal(interaction.data.custom_id.split(':')[2]));
+  if (modal && !market) return json({ error: 'unsupported' }, 400);
+
   const work = (async () => {
     let reply;
     try {
-      reply = await (command ? runCommand(ctx, interaction) : runComponent(ctx, interaction));
+      reply = await (market ? (command ? runMarketCommand(ctx, interaction) : modal ? runMarketModal(ctx, interaction) : runMarketComponent(ctx, interaction)) : command ? runCommand(ctx, interaction) : runComponent(ctx, interaction));
     } catch (e) {
       if (!(e instanceof UserError)) console.error('interaction failed', e.stack ?? e.message);
       reply = simple('That didn’t work', e instanceof UserError ? e.message : 'Something went wrong on our side. Check `/modlogs` before retrying.', COLORS.error);
@@ -47,6 +53,6 @@ export async function handleInteraction(ctx, request, waitUntil) {
   waitUntil(work);
   if (command && PUBLIC_COMMANDS.has(interaction.data.name)) return json({ type: 5 });
   // Everyone shares a giveaway or a raid alert, so their buttons answer privately instead of changing it.
-  const privately = command || /^(gw:enter|raid):/.test(interaction.data.custom_id);
+  const privately = command || modal || market || /^(gw:enter|raid):/.test(interaction.data.custom_id);
   return json(privately ? { type: 5, data: { flags: 64 } } : { type: 6 });
 }

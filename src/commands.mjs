@@ -72,6 +72,9 @@ export const COMMANDS = [
     { type: SUB, name: 'reroll', description: 'Draw someone else instead of a winner', options: [opt(USER, 'user', 'The winner to replace, if there are several'), giveawayMessage] },
     { type: SUB, name: 'cancel', description: 'Cancel a giveaway without a winner', options: [giveawayMessage] },
   ] },
+  { name: 'post', description: 'Post a Marketplace listing (Looking For Developers or For Hire)' },
+  { name: 'apply', description: 'Apply for a Marketplace skill role' },
+  { name: 'status', description: 'See your Marketplace listings and skill applications' },
   { name: 'modlogs', description: 'View a member’s moderation history (staff only)', options: [opt(USER, 'user', 'Member', true)] },
   { name: 'raid', description: 'Protect the server during a raid (staff only)', options: [
     { type: SUB, name: 'on', description: 'Pause invites and stop new people from talking' },
