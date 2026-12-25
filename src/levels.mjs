@@ -72,7 +72,10 @@ async function showBoard({ db, config }, owner, { page, pages, people }) {
   const mine = await ownPlace(db, owner, people);
   if (mine) lines.push('', mine);
   const picture = card(config, 'leaderboard'), board = simple(picture ? undefined : '🏆 Leaderboard', lines.join('\n'), COLORS.info);
-  if (picture) board.embeds.unshift({ color: COLORS.info, image: { url: picture } });
+  if (picture) {
+    board.embeds[0].image = { url: card(config, 'divider') }; // makes the list as wide as the banner
+    board.embeds.unshift({ color: COLORS.info, image: { url: picture } });
+  }
   return { ...board, components: pageButtons(owner, page, pages) };
 }
 

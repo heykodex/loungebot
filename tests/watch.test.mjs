@@ -414,6 +414,7 @@ test('ready-made cards: every one the bot can ask for exists', async () => {
   assert.equal(rank.title, undefined); assert.ok(rank.thumbnail.url); assert.match(rank.description, /#1/);
   const [banner, list] = (await t.command('other', 'leaderboard')).embeds;
   assert.equal(see(banner), 'https://example.com/cards/leaderboard.gif');
+  assert.equal(see(list), 'https://example.com/cards/divider.gif');
   assert.match(list.description, /Level 12/);
   await w.next();
   assert.equal(see(w.d.dms.at(-1).embeds[0]), 'https://example.com/cards/level-12.gif', 'past the reward level: the normal card');
