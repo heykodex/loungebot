@@ -4,22 +4,27 @@ import { avatarUrl } from './watch.mjs';
 
 const COOLDOWN = 60, KEEP_AFTER_LEAVING = 90 * 86400, LOOK_AGAIN = 86400;
 
-/** 15 to 25 XP for a message, at most once a minute per person, by when they wrote it. Returns what to save. */
-export async function giveXp(db, { joins, messages, noXp }, random = Math.random) {
+/** 15 to 25 XP for a message, at most once a minute per person, by when they wrote it. Returns what to save, and who reached a new level. */
+export async function giveXp(db, { joins, messages, noXp, levelRoles = [] }, random = Math.random) {
   const back = joins.length ? [["UPDATE member_levels SET left_at=NULL, role_level=CASE WHEN role_level>0 THEN -1 ELSE 0 END WHERE discord_id IN (SELECT value FROM json_each(?))", [JSON.stringify(joins.map(j => j.id))]]] : [];
   const byUser = Map.groupBy(messages.filter(m => !m.places.some(p => noXp.has(p))), m => m.user);
-  if (!byUser.size) return back;
-  const rows = await db.all('SELECT discord_id, last_xp_at FROM member_levels WHERE discord_id IN (SELECT value FROM json_each(?))', [JSON.stringify([...byUser.keys()])]);
-  const before = new Map(rows.map(r => [r.discord_id, Number(r.last_xp_at)])), gains = [];
+  if (!byUser.size) return { save: back, ups: [] };
+  const rows = await db.all('SELECT discord_id, xp, last_xp_at FROM member_levels WHERE discord_id IN (SELECT value FROM json_each(?))', [JSON.stringify([...byUser.keys()])]);
+  const before = new Map(rows.map(r => [r.discord_id, r])), gains = [], ups = [];
   for (const [user, list] of byUser) {
-    let last = before.get(user) ?? -Infinity, xp = 0;
+    const had = Number(before.get(user)?.xp ?? 0);
+    let last = Number(before.get(user)?.last_xp_at ?? -Infinity), xp = 0;
     for (const m of list) if (m.at - last >= COOLDOWN) { last = Math.floor(m.at); xp += 15 + Math.floor(random() * 11); }
-    if (xp) gains.push([user, xp, last]);
+    if (!xp) continue;
+    gains.push([user, xp, last]);
+    const from = levelOf(had), level = levelOf(had + xp);
+    // A level with a role gets its own message, together with the role.
+    if (level > from && !levelRoles.some(r => r.level > from && r.level <= level)) ups.push({ id: user, level, avatar: list.at(-1).avatar });
   }
-  if (!gains.length) return back;
-  return [...back, [
+  if (!gains.length) return { save: back, ups };
+  return { ups, save: [...back, [
     `INSERT INTO member_levels (discord_id, xp, last_xp_at) SELECT value->>0, value->>1, value->>2 FROM json_each(?) WHERE true
-       ON CONFLICT (discord_id) DO UPDATE SET xp=xp+excluded.xp, last_xp_at=excluded.last_xp_at, left_at=NULL`, [JSON.stringify(gains)]]];
+       ON CONFLICT (discord_id) DO UPDATE SET xp=xp+excluded.xp, last_xp_at=excluded.last_xp_at, left_at=NULL`, [JSON.stringify(gains)]]] };
 }
 
 /** Everyone whose level role is behind their level. One role at a time, and a DM about a new one. */
@@ -54,8 +59,8 @@ export async function giveLevelRoles({ ctx, settings, names, room, each, warn })
 }
 
 /** Closed DMs are fine: they still have the role. */
-const congratulate = (ctx, user, level, role, picture = levelUpCard(ctx.config, level)) => ctx.discord.dm(user.id, {
-  embeds: [{ ...(picture ? { image: { url: picture } } : { title: `Level ${level}` }), description: `🎉 You reached **level ${level}** in DevLounge and got the **${role}** role!`, color: 0x0a9bff, thumbnail: { url: avatarUrl(user) } }],
+export const congratulate = (ctx, user, level, role, picture = levelUpCard(ctx.config, level)) => ctx.discord.dm(user.id, {
+  embeds: [{ ...(picture ? { image: { url: picture } } : { title: `Level ${level}` }), description: `🎉 You reached **level ${level}** in DevLounge${role ? ` and got the **${role}** role` : ''}!`, color: 0x0a9bff, thumbnail: { url: avatarUrl(user) } }],
   allowed_mentions: { parse: [] },
 }).catch(e => { if (e.code !== 50007) console.error('level message', e.message); });
 

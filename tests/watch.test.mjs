@@ -161,6 +161,31 @@ test('reaching a reward swaps the role and sends one DM', async () => {
   assert.equal(w.d.dms.length, 2);
 });
 
+test('every new level sends one DM, and a level with a role only its own', async () => {
+  const w = await world({ LEVEL_CARDS_URL: 'https://example.com/cards' }), said = () => w.d.dms.map(m => m.embeds[0].description);
+  const chat = async who => { await w.minute(); w.write(CHAT, who); await w.run(); };
+  await w.setXp(xpFor(2) - 5); await chat(ME); await chat(ME);
+  assert.deepEqual(said(), ['🎉 You reached **level 2** in DevLounge!']);
+  assert.equal(w.d.dms[0].embeds[0].image.url, 'https://example.com/cards/level-2.gif');
+  assert.equal(w.d.dms[0].to, ME);
+  await w.setXp(xpFor(5) - 5); await chat(ME); await chat(ME);
+  assert.equal(said().length, 2);
+  assert.match(said()[1], /level 5\*\* in DevLounge and got the \*\*Level 5\*\* role/);
+  w.d.closedDms.add(ME);
+  await w.setXp(xpFor(7) - 5); await chat(ME); w.d.closedDms.clear(); await chat(ME);
+  assert.equal(said().length, 2, 'closed DMs aren’t tried again');
+});
+
+test('many level ups at once: everyone gets theirs, inside the free limit', async () => {
+  const w = await world(), people = Array.from({ length: 40 }, (_, i) => String(700000000000000000n + BigInt(i)));
+  for (const p of people) { w.d.members.set(p, []); await w.setXp(xpFor(2) - 5, p); }
+  await w.minute(); for (const p of people) w.write(CHAT, p); await w.run();
+  assert.ok(w.d.dms.length < 40);
+  for (let i = 0; i < 5; i++) await w.next();
+  assert.deepEqual(w.d.dms.map(m => m.to).sort(), people);
+  assert.ok(w.most() <= 48, `${w.most()} requests`);
+});
+
 test('closed DMs still get the role, and a higher role given by hand stays', async () => {
   const w = await world();
   w.d.closedDms.add(ME);

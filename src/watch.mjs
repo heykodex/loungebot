@@ -5,7 +5,7 @@
  *
  * Everything counts requests: the free plan stops a run after 50. Whatever doesn't fit waits for the next minute.
  */
-import { giveLevelRoles, checkWhoLeft, giveXp } from './level-watch.mjs';
+import { giveLevelRoles, checkWhoLeft, congratulate, giveXp } from './level-watch.mjs';
 import { createRaidWatch } from './raid-watch.mjs';
 
 const EPOCH = 1420070400000n;
@@ -22,7 +22,7 @@ const BOOSTS = new Map([[8, 0], [9, 1], [10, 2], [11, 3]]); // someone boosted, 
 const nameOf = user => user.global_name || user.username;
 const JOINED = 7, CHAT = new Set([0, 19]);   // message types: someone joined; a message or a reply
 const READABLE = new Set([0, 2, 5, 10, 11, 12, 13]); // channel types with messages of their own: a forum only has threads
-const WELCOMES = 5, WELCOME_QUEUE = 25, WELCOME_AGAIN = 600;
+const WELCOMES = 5, WELCOME_QUEUE = 25, WELCOME_AGAIN = 600, UPS = 100;
 
 /** Does `work` for each item, a few at a time, for as long as there is room. Returns the items that are left. */
 export async function each(items, cost, room, work) {
@@ -42,7 +42,7 @@ export async function watch(ctx, { settings, problems }) {
   const row = await db.one('UPDATE watch_state SET busy_until=? WHERE id=1 AND busy_until<=? RETURNING data', [now + BUSY_FOR, now]);
   if (!row) return; // the last run is still going
   const before = JSON.parse(row.data);
-  const state = { behind: {}, recent: {}, welcomes: [], welcomed: {}, warned: {}, raids: {}, read: [], ...before };
+  const state = { behind: {}, recent: {}, welcomes: [], welcomed: {}, warned: {}, raids: {}, read: [], ups: [], ...before };
   let saved = false;
   // Two requests are always kept: one to save at the end, and one for a warning.
   const room = () => (ctx.clock() - started > RUN_FOR ? 0 : settings.requestLimit - 2 - ctx.requests());
@@ -64,8 +64,10 @@ export async function watch(ctx, { settings, problems }) {
       queueWelcomes(news.joins.filter(j => !held.has(j.id)));
       const greet = state.welcomes.splice(0, Math.min(WELCOMES, Math.max(0, Math.floor(room() / 2))));
       // Saved together with where it stopped reading, so nothing counts twice and nobody is welcomed twice.
-      const xp = settings.levels ? await giveXp(db, { ...news, noXp: settings.noXpChannels }) : [];
-      await db.batch([...xp, ['UPDATE watch_state SET data=? WHERE id=1', [JSON.stringify(state)]]]);
+      const xp = settings.levels ? await giveXp(db, { ...news, noXp: settings.noXpChannels, levelRoles: settings.levelRoles }) : { save: [], ups: [] };
+      const higher = new Set(xp.ups.map(u => u.id)); // only the newest level of someone still waiting
+      state.ups = [...state.ups.filter(u => !higher.has(u.id)), ...xp.ups].slice(-UPS);
+      await db.batch([...xp.save, ['UPDATE watch_state SET data=? WHERE id=1', [JSON.stringify(state)]]]);
       saved = true;
       await Promise.all(greet.map(welcome));
       await each(news.boosts, 1, room, thank);
@@ -75,6 +77,7 @@ export async function watch(ctx, { settings, problems }) {
     if (raids) await raids.act();
     if (settings.levels) {
       await giveLevelRoles({ ctx, settings, names: state.server?.roles ?? {}, room, each, warn });
+      state.ups = await each(state.ups, 2, room, u => congratulate(ctx, u, u.level));
       await checkWhoLeft({ ctx, room });
     }
   } finally {
@@ -129,7 +132,7 @@ export async function watch(ctx, { settings, problems }) {
           else if (BOOSTS.has(m.type) && c.id === joinsIn && settings.boostChannel) {
             const b = boosts.get(m.author.id) ?? { id: m.author.id, avatar: m.author.avatar, name: nameOf(m.author), times: 0, level: 0 };
             boosts.set(b.id, { ...b, times: b.times + 1, level: Math.max(b.level, BOOSTS.get(m.type)) }); // several at once: one message
-          } else if (CHAT.has(m.type)) messages.push({ id: m.id, user: m.author.id, at: timeOf(m.id) / 1000, channel: c.id, places: [c.id, parents.get(c.id), parents.get(parents.get(c.id))] });
+          } else if (CHAT.has(m.type)) messages.push({ id: m.id, user: m.author.id, avatar: m.author.avatar, at: timeOf(m.id) / 1000, channel: c.id, places: [c.id, parents.get(c.id), parents.get(parents.get(c.id))] });
         }
         const last = page.reduce((max, m) => (newer(m.id, max) ? m.id : max), at);
         if (page.length < PAGE || !newer(until, last)) return;
