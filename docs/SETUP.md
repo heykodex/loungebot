@@ -73,6 +73,6 @@ For levels, welcome messages and raid protection, see [LEVELS.md](LEVELS.md).
 | Moderator | warn, mute, note, view modlogs |
 | Senior Moderator | also ban; edit, lift and re-time their own records and lower ranks' |
 | Head Staff | also edit anyone's records; `/giveaway` |
-| Management | also `/staff` |
+| Management | also `/staff`. The server owner always has this rank |
 
 Staff can't act on themselves, the server owner, bots, or anyone of their rank or higher.

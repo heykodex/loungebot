@@ -91,9 +91,18 @@ export const COMMANDS = [
 
 const options = list => Object.fromEntries((list ?? []).map(o => [o.name, o.value]));
 
+const ADMINISTRATOR = 8n;
+const isAdministrator = member => !!(BigInt(member.permissions ?? 0) & ADMINISTRATOR);
+
 export async function actorFrom(ctx, interaction) {
   const { user, roles } = interaction.member;
-  return { id: user.id, username: user.username, rank: await rankOf(ctx.db, ctx.config, user.id, roles) };
+  let rank = await rankOf(ctx.db, ctx.config, user.id, roles);
+  // The server owner is always Management. Discord is only asked about administrators, because an owner is always one.
+  if (rank < RANKS.management && isAdministrator(interaction.member)) {
+    const guild = await ctx.discord.getGuild(ctx.config.guildId).catch(e => (console.error('owner check', e.message), null));
+    if (guild?.owner_id === user.id) rank = RANKS.management;
+  }
+  return { id: user.id, username: user.username, rank };
 }
 
 function targetFrom(interaction, id) {
@@ -162,10 +171,8 @@ async function staffCommand(ctx, actor, interaction) {
   return simple('Staff ranks updated', `${type === 'role' ? `<@&${id}>` : `<@${id}>`} ${sub.name === 'set' ? `is now **${RANK_NAMES[RANKS[o.rank]]}**.` : 'no longer has a rank.'}`, COLORS.ok);
 }
 
-const ADMINISTRATOR = 8n;
-
 async function verifyMessage(ctx, interaction, o) {
-  if (!(BigInt(interaction.member.permissions ?? 0) & ADMINISTRATOR)) throw new UserError('Only administrators can post the verification message.');
+  if (!isAdministrator(interaction.member)) throw new UserError('Only administrators can post the verification message.');
   const channel = o.channel ?? interaction.channel_id;
   const url = ctx.config.verifyUrl;
   await ctx.discord.send(channel, {
