@@ -15,7 +15,8 @@
     "LEVEL_CARDS_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/levels",
     "WELCOME_CHANNEL_ID": "1583573808235814942",
     "WELCOME_START_CHANNEL_ID": "1583573907297017977",
-    "DELETE_JOIN_MESSAGES": "on",
+    "BOOST_CHANNEL_ID": "1583575906482655455",
+    "BOOST_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/boost.gif",
     "RAID_ALERT_CHANNEL_ID": "1585686119566151872",
     "WELCOME_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif"
   },
