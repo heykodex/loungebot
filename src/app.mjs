@@ -1,21 +1,27 @@
-/** The bot Worker. Discord calls POST /interactions; a cron trigger expires mutes and bans, and ends giveaways. */
+/** The bot Worker. Discord calls POST /interactions; a cron trigger expires mutes and bans, ends giveaways, and gives XP, welcomes and raid protection. */
 import { wrap } from './db.mjs';
 import { createDiscord } from './discord.mjs';
 import { runGiveaways } from './giveaways.mjs';
 import { handleInteraction } from './interactions.mjs';
 import { handleStaffAction } from './internal.mjs';
 import { housekeeping } from './moderation.mjs';
+import { watch } from './watch.mjs';
+import { readWatchSettings } from './watch-settings.mjs';
 
 const REQUIRED = ['DISCORD_APP_ID', 'DISCORD_PUBLIC_KEY', 'DISCORD_BOT_TOKEN', 'DISCORD_GUILD_ID', 'TURSO_DATABASE_URL', 'SITE_URL'];
 const TEXT = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' };
 
 /** Dependencies are injected so the same code runs in Workers and in tests. */
-export function createApp({ createClient, fetcher = (...a) => fetch(...a), now = () => Math.floor(Date.now() / 1000), sleep }) {
+export function createApp({ createClient, fetcher = (...a) => fetch(...a), now = () => Math.floor(Date.now() / 1000), clock = now, sleep }) {
   function context(env) {
     const missing = REQUIRED.filter(k => !env[k]);
     if (missing.length) return { missing };
     // One client per request: Workers don't allow I/O objects to be shared between requests.
-    const db = wrap(createClient({ url: env.TURSO_DATABASE_URL, authToken: env.TURSO_AUTH_TOKEN }));
+    // Outgoing requests are counted, because Cloudflare limits them. The database client uses one or two extra to connect.
+    let requests = 2;
+    const counted = (...a) => { requests++; return fetcher(...a); };
+    const client = createClient({ url: env.TURSO_DATABASE_URL, authToken: env.TURSO_AUTH_TOKEN });
+    const db = wrap({ execute: q => { requests++; return client.execute(q); }, batch: (...a) => { requests++; return client.batch(...a); } });
     const config = {
       siteUrl: env.SITE_URL.replace(/\/$/, ''), appId: env.DISCORD_APP_ID, publicKey: env.DISCORD_PUBLIC_KEY, guildId: env.DISCORD_GUILD_ID,
       logChannelId: env.STAFF_LOG_CHANNEL_ID || null, staffApiSecret: env.STAFF_API_SECRET || null,
@@ -23,9 +29,9 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
       eventTeamRoleIds: String(env.EVENT_TEAM_ROLE_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean),
       managementUserIds: String(env.MANAGEMENT_USER_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean),
     };
-    const discord = createDiscord({ token: env.DISCORD_BOT_TOKEN, fetcher, sleep });
+    const discord = createDiscord({ token: env.DISCORD_BOT_TOKEN, fetcher: counted, sleep });
     return {
-      config, discord, db, fetch: fetcher, now,
+      config, discord, db, fetch: counted, now, clock, requests: () => requests,
       staffLog: async text => {
         console.warn(text);
         if (config.logChannelId) await discord.send(config.logChannelId, { content: text, allowed_mentions: { parse: [] } }).catch(e => console.error('staff log failed', e.message));
@@ -60,7 +66,11 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
     async scheduled(_event, env, execution) {
       const ctx = context(env);
       if (ctx.missing) return;
-      execution.waitUntil(housekeeping(ctx).finally(() => runGiveaways(ctx).catch(e => console.error('giveaways', e.message))));
+      // In order of importance: if one fails or runs out of room, the ones before it are already done.
+      execution.waitUntil((async () => {
+        for (const [name, job] of [['housekeeping', () => housekeeping(ctx)], ['giveaways', () => runGiveaways(ctx)], ['watch', () => watch(ctx, readWatchSettings(env))]])
+          await job().catch(e => console.error(name, e.stack ?? e.message));
+      })());
     },
   };
 }

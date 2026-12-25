@@ -65,6 +65,8 @@ DISCORD_APP_ID=... DISCORD_GUILD_ID=... DISCORD_BOT_TOKEN=... npm run discord:re
 ```
 Then, with a test account: `/warn` it, check its DM, `/edit warn` it, and check that a `/note` never appears to it. Opening the modlog link needs the website deployed too (see `heykodex/devlounge-web`).
 
+For levels, welcome messages and raid protection, see [LEVELS.md](LEVELS.md).
+
 ## Ranks
 | Rank | Can |
 | --- | --- |

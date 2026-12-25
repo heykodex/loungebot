@@ -1,5 +1,6 @@
 /** Discord's HTTP interactions endpoint. */
-import { runCommand, runComponent } from './commands.mjs';
+import { PUBLIC_COMMANDS, runCommand, runComponent } from './commands.mjs';
+import { notTheirs } from './levels.mjs';
 import { simple, COLORS } from './embeds.mjs';
 import { UserError } from './util.mjs';
 import { isMarket, reportModal, runMarketCommand, runMarketComponent, runMarketModal } from './marketplace.mjs';
@@ -27,6 +28,9 @@ export async function handleInteraction(ctx, request, waitUntil) {
   if (interaction.guild_id !== ctx.config.guildId || !interaction.member)
     return json({ type: 4, data: { flags: 64, content: 'LoungeBot only works inside the DevLounge server.' } });
 
+  if (!command && interaction.data.custom_id.startsWith('lb:') && notTheirs(interaction))
+    return json({ type: 4, data: { flags: 64, content: 'Only the person who opened this leaderboard can turn its pages. Use `/leaderboard` to get your own.' } });
+
   // Discord may redeliver; a command must never run twice.
   const fresh = await ctx.db.exec('INSERT OR IGNORE INTO interactions (id, created_at) VALUES (?,?)', [interaction.id, ctx.now()]);
   if (!fresh.rowsAffected) return json({ type: 4, data: { flags: 64, content: 'That command was already received.' } });
@@ -47,7 +51,8 @@ export async function handleInteraction(ctx, request, waitUntil) {
     await ctx.discord.editReply(ctx.config.appId, interaction.token, reply).catch(e => console.error('reply failed', e.message));
   })();
   waitUntil(work);
-  // Everyone shares the giveaway message, so its button answers privately instead of changing it.
-  const privately = command || modal || market || interaction.data.custom_id.startsWith('gw:enter:');
+  if (command && PUBLIC_COMMANDS.has(interaction.data.name)) return json({ type: 5 });
+  // Everyone shares a giveaway or a raid alert, so their buttons answer privately instead of changing it.
+  const privately = command || modal || market || /^(gw:enter|raid):/.test(interaction.data.custom_id);
   return json(privately ? { type: 5, data: { flags: 64 } } : { type: 6 });
 }
