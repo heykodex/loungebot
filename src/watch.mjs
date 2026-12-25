@@ -23,6 +23,7 @@ const nameOf = user => user.global_name || user.username;
 const JOINED = 7, CHAT = new Set([0, 19]);   // message types: someone joined; a message or a reply
 const READABLE = new Set([0, 2, 5, 10, 11, 12, 13]); // channel types with messages of their own: a forum only has threads
 const WELCOMES = 5, WELCOME_QUEUE = 25, WELCOME_AGAIN = 600, UPS = 100;
+const STAR = '✨', STARS = 10, STAR_QUEUE = 100;
 
 /** Does `work` for each item, a few at a time, for as long as there is room. Returns the items that are left. */
 export async function each(items, cost, room, work) {
@@ -42,7 +43,7 @@ export async function watch(ctx, { settings, problems }) {
   const row = await db.one('UPDATE watch_state SET busy_until=? WHERE id=1 AND busy_until<=? RETURNING data', [now + BUSY_FOR, now]);
   if (!row) return; // the last run is still going
   const before = JSON.parse(row.data);
-  const state = { behind: {}, recent: {}, welcomes: [], welcomed: {}, warned: {}, raids: {}, read: [], ups: [], ...before };
+  const state = { behind: {}, recent: {}, welcomes: [], welcomed: {}, warned: {}, raids: {}, read: [], ups: [], stars: [], ...before };
   let saved = false;
   // Two requests are always kept: one to save at the end, and one for a warning.
   const room = () => (ctx.clock() - started > RUN_FOR ? 0 : settings.requestLimit - 2 - ctx.requests());
@@ -62,6 +63,7 @@ export async function watch(ctx, { settings, problems }) {
       const held = raids ? await raids.look(news).catch(e => (console.error('raid', e.stack ?? e.message), new Set())) : new Set();
       state.welcomes = state.welcomes.filter(p => !held.has(p.id));
       queueWelcomes(news.joins.filter(j => !held.has(j.id)));
+      state.stars = [...state.stars, ...news.showcase].slice(-STAR_QUEUE);
       const greet = state.welcomes.splice(0, Math.min(WELCOMES, Math.max(0, Math.floor(room() / 2))));
       // Saved together with where it stopped reading, so nothing counts twice and nobody is welcomed twice.
       const xp = settings.levels ? await giveXp(db, { ...news, noXp: settings.noXpChannels, levelRoles: settings.levelRoles }) : { save: [], ups: [] };
@@ -75,6 +77,7 @@ export async function watch(ctx, { settings, problems }) {
     saved = true;
     if (settings.deleteJoins) await deleteJoins();
     if (raids) await raids.act();
+    await star();
     if (settings.levels) {
       await giveLevelRoles({ ctx, settings, names: state.server?.roles ?? {}, room, each, warn });
       state.ups = await each(state.ups, 2, room, u => congratulate(ctx, u, u.level));
@@ -107,8 +110,8 @@ export async function watch(ctx, { settings, problems }) {
     const from = id => { const at = state.behind[id]; return at && newer(at, since) ? at : at ? floor : since; };
     const joinsIn = state.server?.joins;
     if (joinsIn && !parents.has(joinsIn)) await warn('see', `LoungeBot can’t see <#${joinsIn}>, where Discord says who joined. Give it **View Channel** and **Read Message History** there.`);
-    const wanted = id => id === joinsIn || settings.levels || settings.alertChannel;
-    const behind = {}, messages = [], joins = [], boosts = new Map();
+    const wanted = id => id === joinsIn || id === settings.showcaseChannel || settings.levels || settings.alertChannel;
+    const behind = {}, messages = [], joins = [], showcase = [], boosts = new Map();
     const busy = places.filter(c => READABLE.has(c.type) && wanted(c.id) && c.last_message_id && newer(c.last_message_id, from(c.id)))
       // Joins first, then whatever has waited longest.
       .sort((a, b) => (b.id === joinsIn) - (a.id === joinsIn) || (newer(from(a.id), from(b.id)) ? 1 : newer(from(b.id), from(a.id)) ? -1 : 0));
@@ -128,6 +131,7 @@ export async function watch(ctx, { settings, problems }) {
           if (newer(m.id, until)) continue;
           if (m.type === JOINED && c.id === joinsIn && settings.deleteJoins) state.read.push([c.id, m.id]);
           if (m.author?.bot || m.webhook_id || !m.author) continue;
+          if (c.id === settings.showcaseChannel && CHAT.has(m.type)) showcase.push(m.id);
           if (m.type === JOINED && c.id === joinsIn) joins.push({ id: m.author.id, at: timeOf(m.id) / 1000, avatar: m.author.avatar, name: nameOf(m.author) });
           else if (BOOSTS.has(m.type) && c.id === joinsIn && settings.boostChannel) {
             const b = boosts.get(m.author.id) ?? { id: m.author.id, avatar: m.author.avatar, name: nameOf(m.author), times: 0, level: 0 };
@@ -148,7 +152,23 @@ export async function watch(ctx, { settings, problems }) {
     // Remembered for a week, to know who is new when someone spams.
     for (const j of joins) state.recent[j.id] = Math.floor(j.at);
     state.recent = Object.fromEntries(Object.entries(state.recent).filter(([, at]) => now - at < NEW_HERE).sort((a, b) => b[1] - a[1]).slice(0, 1000));
-    return { joins, messages, boosts: [...boosts.values()], recent: state.recent };
+    return { joins, messages, showcase, boosts: [...boosts.values()], recent: state.recent };
+  }
+
+  /** Reacts to new posts in the showcase, one at a time because Discord limits reactions. The rest waits for the next run. */
+  async function star() {
+    if (!settings.showcaseChannel) { state.stars = []; return; }
+    for (let i = 0; i < STARS && state.stars.length && room() >= 1; i++) {
+      try { await discord.react(settings.showcaseChannel, state.stars[0], STAR); } catch (e) {
+        if (e.status === 429 || e.status >= 500 || !e.status) return; // Discord had a problem: try again next time
+        if (e.code === 50013 || e.code === 50001) {
+          state.stars = [];
+          await warn('showcase', `LoungeBot can’t react in <#${settings.showcaseChannel}>. It needs **View Channel**, **Read Message History** and **Add Reactions** there.`);
+          return;
+        }
+      }
+      state.stars.shift(); // done, or it can't be: the post was deleted, or its author blocked the bot
+    }
   }
 
   /** Removes Discord's own "someone joined" messages once they are read. What can't be removed now is tried again. */

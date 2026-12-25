@@ -26,6 +26,7 @@ These are in `vars` in `wrangler.jsonc`, because none of them is secret. A chang
 | `WELCOME_CHANNEL_ID` | Where people are welcomed |
 | `WELCOME_START_CHANNEL_ID` | The channel new people are pointed to |
 | `WELCOME_IMAGE_URL` | Optional. The picture in the welcome: `https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif` |
+| `SHOWCASE_CHANNEL_ID` | Optional. LoungeBot reacts with ✨ to every new message there. Needs **Add Reactions** |
 | `BOOST_CHANNEL_ID` | Optional. Where LoungeBot thanks people for boosting |
 | `BOOST_IMAGE_URL` | Optional. The picture in that message: `https://raw.githubusercontent.com/heykodex/loungebot/main/assets/boost.gif` |
 | `DELETE_JOIN_MESSAGES` | Optional. `on` to delete Discord’s own join messages after reading them |
