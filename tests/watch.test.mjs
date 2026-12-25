@@ -24,7 +24,7 @@ async function world(env = {}) {
     RAID_ALERT_CHANNEL_ID: ALERT, RAID_ALERT_ROLE_ID: PING, STAFF_LOG_CHANNEL_ID: LOG, ...env,
   });
   const write = (channel, user, { ago = 10, type = 0, ...more } = {}) => {
-    const message = { id: String(BigInt(idAt((t.now() - ago) * 1000)) + ++serial), type, author: { id: user, avatar: null }, ...more };
+    const message = { id: String(BigInt(idAt((t.now() - ago) * 1000)) + ++serial), type, author: { id: user, avatar: null, username: 'someone', global_name: 'Someone' }, ...more };
     const list = d.written.get(channel) ?? [];
     list.push(message); list.sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
     d.written.set(channel, list);
@@ -207,10 +207,27 @@ test('the welcome has the exact text, their picture and the GIF', async () => {
   const [m] = w.posts(WELCOME), e = m.embeds[0];
   assert.equal(e.description, `Welcome <@${ME}> to DevLounge. Please head over to <#${START}> to get started!`);
   assert.equal(e.image.url, 'https://example.com/w.gif');
-  assert.match(e.thumbnail.url, /^https:\/\/cdn\.discordapp\.com\/embed\/avatars\/[0-5]\.png$/);
+  assert.equal(e.author.name, 'Someone');
+  assert.match(e.author.icon_url, /^https:\/\/cdn\.discordapp\.com\/embed\/avatars\/[0-5]\.png$/);
   assert.deepEqual(m.allowed_mentions, { parse: [] });
   await w.minute(); w.join(ME); await w.run();
   assert.equal(w.posts(WELCOME).length, 1, 'leaving and rejoining isn’t a way to spam');
+});
+
+test('boosts get one message in their own channel, and nothing else does', async () => {
+  const BOOSTS = id(60), w = await world({ BOOST_CHANNEL_ID: BOOSTS, BOOST_IMAGE_URL: 'https://example.com/b.gif' }), friend = USERS.troll[0];
+  await w.minute();
+  w.write(DOOR, ME, { type: 8 }); w.write(DOOR, ME, { type: 10 }); w.write(DOOR, friend, { type: 8 });
+  w.write(CHAT, friend, { type: 8 }); w.join(w.account(700));
+  await w.run(); await w.next();
+  const posts = w.posts(BOOSTS).map(m => m.embeds[0]);
+  assert.deepEqual(posts.map(e => e.description), [
+    `<@${ME}> just boosted DevLounge **2 times**! Thank you so much for the support 💙\n\nDevLounge is now a **Level 2** server!`,
+    `<@${friend}> just boosted DevLounge! Thank you so much for the support 💙`]);
+  assert.equal(posts[0].image.url, 'https://example.com/b.gif'); assert.equal(posts[0].author.name, 'Someone');
+  assert.deepEqual(w.posts(BOOSTS)[0].allowed_mentions, { parse: [] });
+  assert.equal(w.posts(WELCOME).length, 1);
+  assert.equal(await w.xp(), 0);
 });
 
 test('join messages are deleted after reading, and boosts and chat stay', async () => {

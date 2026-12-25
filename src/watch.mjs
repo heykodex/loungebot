@@ -18,6 +18,8 @@ const ENOUGH = 500;                  // messages a run: reading more could use u
 const CATCH_UP = 3600_000;           // after a longer break, older messages don't count any more
 const RUN_FOR = 40, BUSY_FOR = 240;  // seconds: when to stop starting work, and when a run that died is forgotten
 const NEW_HERE = 7 * 86400, SERVER_CHECK = 600, WARN_AGAIN = 86400;
+const BOOSTS = new Map([[8, 0], [9, 1], [10, 2], [11, 3]]); // someone boosted, and the server level that reached
+const nameOf = user => user.global_name || user.username;
 const JOINED = 7, CHAT = new Set([0, 19]);   // message types: someone joined; a message or a reply
 const READABLE = new Set([0, 2, 5, 10, 11, 12, 13]); // channel types with messages of their own: a forum only has threads
 const WELCOMES = 5, WELCOME_QUEUE = 25, WELCOME_AGAIN = 600;
@@ -66,6 +68,7 @@ export async function watch(ctx, { settings, problems }) {
       await db.batch([...xp, ['UPDATE watch_state SET data=? WHERE id=1', [JSON.stringify(state)]]]);
       saved = true;
       await Promise.all(greet.map(welcome));
+      await each(news.boosts, 1, room, thank);
     }
     saved = true;
     if (settings.deleteJoins) await deleteJoins();
@@ -102,7 +105,7 @@ export async function watch(ctx, { settings, problems }) {
     const joinsIn = state.server?.joins;
     if (joinsIn && !parents.has(joinsIn)) await warn('see', `LoungeBot can’t see <#${joinsIn}>, where Discord says who joined. Give it **View Channel** and **Read Message History** there.`);
     const wanted = id => id === joinsIn || settings.levels || settings.alertChannel;
-    const behind = {}, messages = [], joins = [];
+    const behind = {}, messages = [], joins = [], boosts = new Map();
     const busy = places.filter(c => READABLE.has(c.type) && wanted(c.id) && c.last_message_id && newer(c.last_message_id, from(c.id)))
       // Joins first, then whatever has waited longest.
       .sort((a, b) => (b.id === joinsIn) - (a.id === joinsIn) || (newer(from(a.id), from(b.id)) ? 1 : newer(from(b.id), from(a.id)) ? -1 : 0));
@@ -118,12 +121,15 @@ export async function watch(ctx, { settings, problems }) {
           return;
         }
         seen += page.length;
-        for (const m of page) {
+        for (const m of page.toReversed()) { // oldest first
           if (newer(m.id, until)) continue;
           if (m.type === JOINED && c.id === joinsIn && settings.deleteJoins) state.read.push([c.id, m.id]);
           if (m.author?.bot || m.webhook_id || !m.author) continue;
-          if (m.type === JOINED && c.id === joinsIn) joins.push({ id: m.author.id, at: timeOf(m.id) / 1000, avatar: m.author.avatar });
-          else if (CHAT.has(m.type)) messages.push({ id: m.id, user: m.author.id, at: timeOf(m.id) / 1000, channel: c.id, places: [c.id, parents.get(c.id), parents.get(parents.get(c.id))] });
+          if (m.type === JOINED && c.id === joinsIn) joins.push({ id: m.author.id, at: timeOf(m.id) / 1000, avatar: m.author.avatar, name: nameOf(m.author) });
+          else if (BOOSTS.has(m.type) && c.id === joinsIn && settings.boostChannel) {
+            const b = boosts.get(m.author.id) ?? { id: m.author.id, avatar: m.author.avatar, name: nameOf(m.author), times: 0, level: 0 };
+            boosts.set(b.id, { ...b, times: b.times + 1, level: Math.max(b.level, BOOSTS.get(m.type)) }); // several at once: one message
+          } else if (CHAT.has(m.type)) messages.push({ id: m.id, user: m.author.id, at: timeOf(m.id) / 1000, channel: c.id, places: [c.id, parents.get(c.id), parents.get(parents.get(c.id))] });
         }
         const last = page.reduce((max, m) => (newer(m.id, max) ? m.id : max), at);
         if (page.length < PAGE || !newer(until, last)) return;
@@ -139,7 +145,7 @@ export async function watch(ctx, { settings, problems }) {
     // Remembered for a week, to know who is new when someone spams.
     for (const j of joins) state.recent[j.id] = Math.floor(j.at);
     state.recent = Object.fromEntries(Object.entries(state.recent).filter(([, at]) => now - at < NEW_HERE).sort((a, b) => b[1] - a[1]).slice(0, 1000));
-    return { joins, messages, recent: state.recent };
+    return { joins, messages, boosts: [...boosts.values()], recent: state.recent };
   }
 
   /** Removes Discord's own "someone joined" messages once they are read. What can't be removed now is tried again. */
@@ -165,21 +171,29 @@ export async function watch(ctx, { settings, problems }) {
     for (const j of joins) {
       if (state.welcomed[j.id] || state.welcomes.length >= WELCOME_QUEUE) continue; // rejoining isn't a way to spam, and a flood isn't welcomed
       state.welcomed[j.id] = now;
-      state.welcomes.push({ id: j.id, avatar: j.avatar });
+      state.welcomes.push({ id: j.id, avatar: j.avatar, name: j.name });
     }
   }
-  async function welcome(p) {
+  function welcome(p) {
+    return post('welcome', 'nobody is welcomed', settings.welcomeChannel, p, settings.welcomeImage,
+      `Welcome <@${p.id}> to DevLounge. Please head over to <#${settings.startChannel}> to get started!`);
+  }
+
+  function thank(p) {
+    return post('boost', 'nobody is thanked for boosting', settings.boostChannel, p, settings.boostImage,
+      `<@${p.id}> just boosted DevLounge${p.times > 1 ? ` **${p.times} times**` : ''}! Thank you so much for the support 💙${p.level ? `\n\nDevLounge is now a **Level ${p.level}** server!` : ''}`);
+  }
+
+  /** A message about someone, with their name and picture on top. Nobody is pinged. */
+  async function post(key, otherwise, channel, p, image, description) {
     try {
-      await discord.send(settings.welcomeChannel, {
-        embeds: [{
-          description: `Welcome <@${p.id}> to DevLounge. Please head over to <#${settings.startChannel}> to get started!`, color: 0x0a9bff,
-          thumbnail: { url: avatarUrl(p) }, ...(settings.welcomeImage && { image: { url: settings.welcomeImage } }),
-        }],
+      await discord.send(channel, {
+        embeds: [{ ...(p.name && { author: { name: p.name.slice(0, 256), icon_url: avatarUrl(p) } }), description, color: 0x0a9bff, ...(image && { image: { url: image } }) }],
         allowed_mentions: { parse: [] },
       });
     } catch (e) {
-      console.error('welcome', e.message);
-      if (e.status === 403 || e.status === 404) await warn('welcome', `LoungeBot can’t post in <#${settings.welcomeChannel}>, so nobody is welcomed. It needs **View Channel**, **Send Messages** and **Embed Links** there.`);
+      console.error(key, e.message);
+      if (e.status === 403 || e.status === 404) await warn(key, `LoungeBot can’t post in <#${channel}>, so ${otherwise}. It needs **View Channel**, **Send Messages** and **Embed Links** there.`);
     }
   }
 }
