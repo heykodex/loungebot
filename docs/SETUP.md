@@ -71,6 +71,6 @@ Then, with a test account: `/warn` it, check its DM, `/edit warn` it, and check 
 | Moderator | warn, mute, note, view modlogs |
 | Senior Moderator | also ban; edit, lift and re-time their own records and lower ranks' |
 | Head Staff | also edit anyone's records; `/giveaway` |
-| Management | also `/staff` |
+| Management | also `/staff`. The server owner always has this rank |
 
 Staff can't act on themselves, the server owner, bots, or anyone of their rank or higher.
