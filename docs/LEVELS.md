@@ -1,6 +1,6 @@
 # Levels, welcome messages and raid protection
 
-These run inside the Worker, in the job that already runs every minute. Nothing else has to be hosted. All three are off until you set them up, and each one works without the others.
+These run inside the Worker, in the job that already runs every minute. Nothing else has to be hosted. Each one is off without its settings, and works without the others.
 
 ## 1. Database
 `0009_watch.sql` has to be applied first: `npm run db:migrate`, or the **Update database** action in `heykodex/devlounge-web`.
@@ -15,7 +15,7 @@ These run inside the Worker, in the job that already runs every minute. Nothing 
 If something is missing, the rest keeps working and the staff log channel says what to fix, at most once a day.
 
 ## 3. Settings
-Worker → **Settings → Variables and Secrets**:
+These are in `vars` in `wrangler.jsonc`, because none of them is secret. A change goes live when it is pushed to `main`, and overwrites a variable with the same name in the Cloudflare dashboard.
 
 | Name | Value |
 | --- | --- |
