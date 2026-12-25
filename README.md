@@ -34,7 +34,7 @@ See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by st
 ## How levels behave
 
 - **XP:** 15 to 25 for a message, at most once a minute. Only the amount is stored, never what someone wrote; LoungeBot doesn't ask Discord for message content.
-- **Level roles** are set in `LEVEL_ROLES`. Members have one at a time, and hear about a new one in a DM.
+- **Level roles** are set in `LEVEL_ROLES`. Members have one at a time. Every new level is announced in a DM, together with the role if there is one.
 - **The leaderboard** shows ten people a page. Only the person who opened it can turn the pages.
 - **Leaving** hides someone from the leaderboard, once LoungeBot notices. Coming back restores their level; after 90 days it is deleted.
 
