@@ -88,11 +88,13 @@ async function candidates(ctx, g) {
 /** Picks up to `need` people who are still here and still allowed. `done` is false if there are more to check. */
 async function pick(ctx, g, need, taken = new Set()) {
   const winners = [], gone = [];
+  // Never so many that there is no room left to save and post the result.
+  const most = Math.max(1, Math.min(g.server_id ? CHECKS_WITH_SERVER : CHECKS_PER_DRAW, Math.floor((ctx.requestLimit - 12 - ctx.requests()) / (g.server_id ? 2 : 1))));
   let checks = 0, done = true, unsure = false;
   for (const { id, person } of await candidates(ctx, g)) {
     if (winners.length === need) break;
     if (taken.has(person)) continue;
-    if (checks++ === (g.server_id ? CHECKS_WITH_SERVER : CHECKS_PER_DRAW)) { done = false; break; }
+    if (checks++ === most) { done = false; break; }
     const member = await ctx.discord.getMember(ctx.config.guildId, id);
     if (!member || (g.required_role_id && !member.roles.includes(g.required_role_id))) { gone.push(id); continue; }
     if (g.server_id) {
@@ -112,7 +114,7 @@ const drop = (ctx, g, ids) => ctx.db.exec('DELETE FROM giveaway_entries WHERE gi
 async function draw(ctx, g, actor) {
   const { winners, gone, done } = await pick(ctx, g, g.winner_count);
   if (!done) { await drop(ctx, g, gone); return false; } // people who left aren't checked twice
-  const now = ctx.now(), drawId = randomId();
+  const now = ctx.clock(), drawId = randomId();
   await ctx.db.batch([
     ["UPDATE giveaways SET status='ended', closed_at=?, draw_id=?, stale=1 WHERE id=? AND status='active'", [now, drawId, g.id]],
     ['INSERT INTO giveaway_winners (giveaway_id, discord_id, created_at) SELECT g.id, w.value, ? FROM giveaways g, json_each(?) w WHERE g.id=? AND g.draw_id=?', [now, JSON.stringify(winners), g.id, drawId]],
@@ -142,7 +144,7 @@ async function announce(ctx, id) {
   }
 }
 
-/** The every-minute job. One giveaway failing never holds up another. */
+/** The every-minute job. One giveaway failing never holds up another. Returns the next one that ends before the job runs again. */
 export async function runGiveaways(ctx) {
   const now = ctx.now();
   const each = async (sql, args, work) => {
@@ -156,6 +158,16 @@ export async function runGiveaways(ctx) {
     ['DELETE FROM giveaway_entries WHERE giveaway_id IN (SELECT id FROM giveaways WHERE closed_at<?)', [now - KEEP_ENTRIES]],
     ['DELETE FROM giveaways WHERE message_id IS NULL AND created_at<?', [now - 600]], // never got posted
   ]);
+  return ctx.db.one("SELECT id, ends_at FROM giveaways WHERE status='active' AND message_id IS NOT NULL AND ends_at>? AND ends_at<=? ORDER BY ends_at LIMIT 1", [now, now + 60]);
+}
+
+/** Waits for a giveaway that ends within the minute, so the winners are drawn on time. If this fails, the next run does it. */
+export async function drawOnTime(ctx, { id, ends_at }) {
+  await ctx.sleep(Math.max(0, ends_at - ctx.clock()) * 1000);
+  const g = await ctx.db.one("SELECT * FROM giveaways WHERE id=? AND status='active' AND ends_at<=?", [id, ctx.clock()]);
+  if (!g || !(await draw(ctx, g, 'system'))) return;
+  await announce(ctx, id);
+  await refresh(ctx, id);
 }
 
 const mayRun = (ctx, actor, interaction) =>
@@ -198,9 +210,10 @@ async function start(ctx, actor, interaction, o) {
   if (seconds > MAX_LENGTH) throw new UserError('Giveaways can run for up to 60 days.');
   const { n } = await ctx.db.one("SELECT COUNT(*) AS n FROM giveaways WHERE status='active'");
   if (Number(n) >= MAX_ACTIVE) throw new UserError(`There are already ${MAX_ACTIVE} giveaways running. End one first.`);
+  if (interaction.data.resolved?.users?.[o.host]?.bot) throw new UserError('A bot can’t host a giveaway.');
   const now = ctx.now();
   const g = {
-    id: randomId(), channel_id: o.channel ?? interaction.channel_id, host_discord_id: actor.id, prize, details: o.details?.trim() || null,
+    id: randomId(), channel_id: o.channel ?? interaction.channel_id, host_discord_id: o.host ?? actor.id, prize, details: o.details?.trim() || null,
     winner_count: o.winners ?? 1, required_role_id: o.role && o.role !== ctx.config.guildId ? o.role : null, status: 'active', created_at: now, ends_at: now + seconds,
     ...(o.server && await findServer(ctx, actor, o.server, now + seconds)),
   };
@@ -213,11 +226,20 @@ async function start(ctx, actor, interaction, o) {
     if ([50001, 50013].includes(e.code)) throw new UserError(`I can’t post in <#${g.channel_id}>. Give LoungeBot **View Channel**, **Send Messages** and **Embed Links** there.`);
     throw e.status ? new UserError(explainDiscord(e)) : e;
   }
-  await ctx.db.batch([['UPDATE giveaways SET message_id=? WHERE id=?', [g.message_id, g.id]], audit(actor.id, 'start', g, clip(prize, 200), now)]);
+  await ctx.db.batch([['UPDATE giveaways SET message_id=? WHERE id=?', [g.message_id, g.id]], audit(actor.id, 'start', g, clip(`${g.host_discord_id === actor.id ? '' : `for ${g.host_discord_id}: `}${prize}`, 200), now)]);
   return simple('🎉 Giveaway started', `[Open it](${messageUrl(ctx, g)}). It ends <t:${g.ends_at}:F>, and I’ll draw the winners.`, COLORS.ok);
 }
 
+/** Staff can enter a giveaway someone else hosts, but then they have no say in who wins it. */
+async function mustNotHaveEntered(ctx, actor, g) {
+  const entered = await ctx.db.one(
+    `SELECT 1 AS found FROM giveaway_entries e LEFT JOIN alt_links l ON l.alt_discord_id=e.discord_id
+      WHERE e.giveaway_id=?1 AND COALESCE(l.main_discord_id, e.discord_id)=COALESCE((SELECT main_discord_id FROM alt_links WHERE alt_discord_id=?2), ?2)`, [g.id, actor.id]);
+  if (entered) throw new UserError('You entered this giveaway, so someone else on staff has to do that. It ends by itself when the time is up.');
+}
+
 async function endNow(ctx, actor, g) {
+  if (g.ends_at > ctx.now()) await mustNotHaveEntered(ctx, actor, g);
   await ctx.db.exec("UPDATE giveaways SET ends_at=? WHERE id=? AND status='active' AND ends_at>?", [ctx.now(), g.id, ctx.now()]);
   if (!(await draw(ctx, g, actor.id))) return simple('Ending the giveaway', 'A lot of people who entered have left, so checking takes a little longer. The winners are posted within a few minutes.');
   const posted = await announce(ctx, g.id).then(() => true, e => (console.error('giveaway', g.id, e.message), false));
@@ -227,6 +249,7 @@ async function endNow(ctx, actor, g) {
 }
 
 async function reroll(ctx, actor, g, replace) {
+  await mustNotHaveEntered(ctx, actor, g);
   const current = await winnersOf(ctx, g);
   if (replace && !current.includes(replace)) throw new UserError('That person isn’t a winner of this giveaway.');
   if (!replace && current.length > 1) throw new UserError('This giveaway has several winners. Choose which one to replace with `user`.');

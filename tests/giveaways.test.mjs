@@ -369,3 +369,51 @@ test('another server: many people who left it don’t use up the free limit', as
   }
   assert.deepEqual(await winners(g.id), [ids[7]]);
 });
+
+test('the winner is drawn when the time is up, without a command', async () => {
+  const { t, start, press, wins, row, edits } = await world();
+  const g = await start({ duration: '1m' }), waits = [];
+  await press('other', g);
+  t.used.sleep = async ms => { waits.push(ms); t.advance(ms / 1000); };
+  t.advance(15);
+  await t.cron();
+  assert.deepEqual(waits, [45_000]);
+  assert.equal(wins().length, 1);
+  assert.equal(Number((await row(g.id)).closed_at), Number(g.ends_at), 'to the second');
+  assert.deepEqual(edits().at(-1).components, []);
+  await t.cron(); await t.cron();
+  assert.equal(wins().length, 1, 'announced once');
+  assert.equal(waits.length, 1, 'no waiting when nothing is about to end');
+});
+
+test('drawing on time: ended by hand or by two runs meanwhile, it still counts once', async () => {
+  const { t, give, start, press, wins, winners } = await world();
+  const g = await start({ duration: '1m' });
+  await press('other', g); await press('troll', g);
+  let wake;
+  const asleep = new Promise(waiting => { t.used.sleep = () => new Promise(r => { wake = r; waiting(); }); });
+  const first = t.app.scheduled({}, t.env, { waitUntil() {} }); // this run is waiting while the rest happens
+  await asleep;
+  t.used.sleep = async () => {};
+  await give('boss', 'end');
+  t.advance(60);
+  wake();
+  await Promise.all([first, t.cron()]);
+  await t.cron();
+  assert.equal(wins().length, 1);
+  assert.equal((await winners(g.id)).length, 1);
+});
+
+test('hosting for someone else: they can’t enter, and staff who enter have no say in who wins', async () => {
+  const { t, give, start, press, wins } = await world();
+  const g = await start({ host: USERS.troll[0], duration: '1d' });
+  assert.match(text(t.discord.channel[0]), new RegExp(`"Hosted by","value":"<@${USERS.troll[0]}>"`));
+  assert.match(text(await press('troll', g)), /hosting this giveaway/);
+  assert.match(text(await press('boss', g)), /You’re in/);
+  assert.match(text(await give('boss', 'end')), /someone else on staff/);
+  await t.client.execute({ sql: 'INSERT INTO alt_links VALUES (?,?,0)', args: [USERS.boss[0], USERS.other[0]] });
+  t.advance(2 * 86400); await t.cron();
+  assert.match(wins()[0].content, new RegExp(`<@${USERS.boss[0]}>! You won.*\\n<@${USERS.troll[0]}> will contact you`));
+  assert.match(text(await give('boss', 'reroll')), /someone else on staff/);
+  assert.match(text(await give('owner', 'reroll')), /Giveaways are for|Nobody else can win/);
+});

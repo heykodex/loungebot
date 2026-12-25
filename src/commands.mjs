@@ -66,6 +66,7 @@ export const COMMANDS = [
       opt(INTEGER, 'winners', 'How many people win. Defaults to 1', false, { min_value: 1, max_value: 10 }),
       opt(ROLE, 'role', 'Only members with this role can enter'),
       opt(STRING, 'server', 'Invite link of another server people have to join first', false, { max_length: 200 }),
+      opt(USER, 'host', 'Who gives the prize. They can’t enter. Defaults to you'),
       opt(STRING, 'details', 'Anything else people should know', false, { max_length: 1000 }),
       opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] }),
     ] },

@@ -19,7 +19,7 @@ export async function setup() {
   const url = `file:${join(dir, 'db.sqlite')}`;
   const client = createClient({ url });
   // The bot's own database requests, to check the free limit.
-  const used = { database: 0 };
+  const used = { database: 0, sleep: async () => {} };
   const botClient = { execute: (...a) => { used.database++; return client.execute(...a); }, batch: (...a) => { used.database++; return client.batch(...a); } };
   for (const file of readdirSync(join(root, 'migrations')).sort()) await client.executeMultiple(readFileSync(join(root, 'migrations', file), 'utf8'));
 
@@ -103,7 +103,7 @@ export async function setup() {
     DISCORD_APP_ID: APP, DISCORD_PUBLIC_KEY: publicKey, DISCORD_BOT_TOKEN: 'bot-secret', DISCORD_GUILD_ID: GUILD,
     TURSO_DATABASE_URL: url, SITE_URL: SITE, MANAGEMENT_USER_IDS: USERS.boss[0],
   };
-  const app = createApp({ createClient: () => botClient, fetcher, now: () => clock, sleep: async () => {} });
+  const app = createApp({ createClient: () => botClient, fetcher, now: () => clock, sleep: ms => used.sleep(ms) });
   const pending = [];
   const execution = { waitUntil: p => pending.push(p) };
   const settle = async () => { while (pending.length) await pending.shift(); };
