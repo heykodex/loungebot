@@ -21,6 +21,7 @@ These are in `vars` in `wrangler.jsonc`, because none of them is secret. A chang
 | --- | --- |
 | `LEVELS` | `on` to give XP |
 | `LEVEL_ROLES` | `level:role ID`, separated by commas |
+| `LEVEL_CARDS_URL` | Optional. Where the pictures in `assets/levels` can be downloaded. Without it, replies are text |
 | `NO_XP_CHANNEL_IDS` | Optional. Channels or categories that give no XP, separated by commas |
 | `WELCOME_CHANNEL_ID` | Where people are welcomed |
 | `WELCOME_START_CHANNEL_ID` | The channel new people are pointed to |
@@ -31,6 +32,9 @@ These are in `vars` in `wrangler.jsonc`, because none of them is secret. A chang
 | `REQUEST_LIMIT` | Optional. Only on the paid Cloudflare plan: how many requests one run may use, up to 1000 |
 
 The first run only notes where it starts. Older messages never give XP.
+
+## Pictures
+`assets/levels` has a ready-made card for levels 0 to 100, a level-up card for each level that gives a role now, and the leaderboard banner. Higher levels get text, and other levels that give a role use their normal card.
 
 ## Limits
 - Everything happens up to a minute late, so also use Discord's own protection in **Server Settings → Safety Setup**.

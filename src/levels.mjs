@@ -15,6 +15,12 @@ export const levelOf = xp => progress(xp).level;
 /** All the XP it takes to reach a level. */
 export const xpFor = level => Array.from({ length: level }, (_, i) => xpForNext(i)).reduce((a, b) => a + b, 0);
 
+/** The address of a ready-made picture from assets/levels, or null. The free Cloudflare plan has no time to draw one. */
+const TOP_CARD = 100, LEVEL_UP = new Set([5, 10, 20, 35, 50, 60]); // which ones exist
+const card = (config, name) => config.levelCards && `${config.levelCards}/${name}.gif`;
+const levelCard = (config, level) => (level <= TOP_CARD ? card(config, `level-${level}`) : null);
+export const levelUpCard = (config, level) => (LEVEL_UP.has(level) ? card(config, `up-${level}`) : levelCard(config, level));
+
 const n = value => Number(value).toLocaleString('en-US');
 
 /** Someone's level and place, or null. */
@@ -40,7 +46,8 @@ export async function rankCommand(ctx, interaction, userId) {
   const s = await standing(ctx.db, id);
   if (!s) return simple('Rank', id === self ? 'You don’t have a level yet. Start chatting!' : `<@${id}> doesn’t have a level yet.`);
   const full = Math.floor((s.into / s.needed) * 12);
-  return simple(`Level ${s.level}`, `<@${id}> is **#${n(s.place)}** in DevLounge.\n\n${'▰'.repeat(full)}${'▱'.repeat(12 - full)}\n${n(s.into)} / ${n(s.needed)} XP to level ${s.level + 1}`, COLORS.info, { thumbnail: { url: avatarUrl(interaction.data.resolved?.users?.[id] ?? interaction.member.user) } });
+  const picture = levelCard(ctx.config, s.level);
+  return simple(picture ? undefined : `Level ${s.level}`, `<@${id}> is **#${n(s.place)}** in DevLounge.\n\n${'▰'.repeat(full)}${'▱'.repeat(12 - full)}\n${n(s.into)} / ${n(s.needed)} XP to level ${s.level + 1}`, COLORS.info, { thumbnail: { url: avatarUrl(interaction.data.resolved?.users?.[id] ?? interaction.member.user) }, ...(picture && { image: { url: picture } }) });
 }
 
 /** The buttons under the leaderboard. Only `owner`, who asked for it, can use them. */
@@ -60,11 +67,13 @@ async function ownPlace(db, owner, people) {
   return s && `**${n(s.place)}.** <@${owner}> · Level ${s.level}`;
 }
 
-async function showBoard({ db }, owner, { page, pages, people }) {
+async function showBoard({ db, config }, owner, { page, pages, people }) {
   const lines = people.map(p => `${['🥇', '🥈', '🥉'][p.place - 1] ?? `**${n(p.place)}.**`} <@${p.id}> · Level ${p.level}`);
   const mine = await ownPlace(db, owner, people);
   if (mine) lines.push('', mine);
-  return { ...simple('🏆 Leaderboard', lines.join('\n'), COLORS.info), components: pageButtons(owner, page, pages) };
+  const picture = card(config, 'leaderboard'), board = simple(picture ? undefined : '🏆 Leaderboard', lines.join('\n'), COLORS.info);
+  if (picture) board.embeds.unshift({ color: COLORS.info, image: { url: picture } });
+  return { ...board, components: pageButtons(owner, page, pages) };
 }
 
 export async function leaderboardCommand(ctx, interaction) {
