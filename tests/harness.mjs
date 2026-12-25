@@ -18,6 +18,9 @@ export async function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'lounge-'));
   const url = `file:${join(dir, 'db.sqlite')}`;
   const client = createClient({ url });
+  // The bot's own database requests, to check the free limit.
+  const used = { database: 0 };
+  const botClient = { execute: (...a) => { used.database++; return client.execute(...a); }, batch: (...a) => { used.database++; return client.batch(...a); } };
   for (const file of readdirSync(join(root, 'migrations')).sort()) await client.executeMultiple(readFileSync(join(root, 'migrations', file), 'utf8'));
 
   const keys = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
@@ -26,7 +29,7 @@ export async function setup() {
   const discord = {
     calls: [], webCalls: [], web: () => Response.json({ ok: false, error: 'no stub' }), dms: [], replies: [], channel: [], closedDms: new Set(), failures: new Map(),
     members: new Map(Object.entries({ owner: [], boss: [], mod: [ROLES.mod], senior: [ROLES.senior], troll: [], other: [] }).map(([k, roles]) => [USERS[k][0], roles])),
-    timeouts: new Map(), bans: new Set(), files: new Map(),
+    places: [], written: new Map(), invitesPaused: null, joinFlags: 0, roleNames: [], timeouts: new Map(), bans: new Set(), files: new Map(),
     did: (method, pattern) => discord.calls.filter(c => c.method === method && pattern.test(c.path)),
   };
   const reply = (body, status = 200) => status === 204 ? new Response(null, { status }) : Response.json(body, { status });
@@ -44,7 +47,7 @@ export async function setup() {
     }
     const path = target.pathname.replace('/api/v10', '');
     const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
-    discord.calls.push({ method, path, body });
+    discord.calls.push({ method, path, body, query: target.searchParams });
     for (const [key, failure] of discord.failures) if (`${method} ${path}`.startsWith(key)) return reply({ code: failure.code, message: 'nope', retry_after: failure.retry }, failure.status);
     let m;
     if ((m = path.match(/^\/users\/(\d+)$/))) {
@@ -54,10 +57,19 @@ export async function setup() {
     if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)$/))) {
       if (!discord.members.has(m[1])) return reply({ code: 10007 }, 404);
       if (method === 'PATCH') discord.timeouts.set(m[1], body.communication_disabled_until);
-      return reply({ roles: discord.members.get(m[1]) });
+      if (method === 'DELETE') { discord.members.delete(m[1]); return reply(null, 204); }
+      return reply({ user: { id: m[1], username: Object.values(USERS).find(([id]) => id === m[1])?.[1] ?? 'someone', avatar: null }, roles: discord.members.get(m[1]), communication_disabled_until: discord.timeouts.get(m[1]) ?? null });
     }
     if (/^\/guilds\/\d+\/incident-actions$/.test(path)) { discord.invitesPaused = body.invites_disabled_until; return reply({}); }
-    if (/^\/guilds\/\d+$/.test(path)) return reply({ owner_id: USERS.owner[0] });
+    if (/^\/guilds\/\d+$/.test(path)) return reply({ owner_id: USERS.owner[0], system_channel_id: discord.joinChannel ?? null, system_channel_flags: discord.joinFlags, roles: discord.roleNames });
+    if (/^\/guilds\/\d+\/channels$/.test(path)) return reply(discord.places.filter(c => ![10, 11, 12].includes(c.type)));
+    if (/^\/guilds\/\d+\/threads\/active$/.test(path)) return reply({ threads: discord.places.filter(c => [10, 11, 12].includes(c.type)), members: [] });
+    if ((m = path.match(/^\/guilds\/\d+\/members\/(\d+)\/roles\/(\d+)$/))) {
+      const had = discord.members.get(m[1]);
+      if (!had) return reply({ code: 10007 }, 404);
+      discord.members.set(m[1], [...had.filter(r => r !== m[2]), ...(method === 'PUT' ? [m[2]] : [])]);
+      return reply(null, 204);
+    }
     if ((m = path.match(/^\/guilds\/\d+\/bans\/(\d+)$/))) {
       if (method === 'PUT') { discord.bans.add(m[1]); discord.members.delete(m[1]); } else discord.bans.delete(m[1]);
       return reply(null, 204);
@@ -68,6 +80,11 @@ export async function setup() {
       discord.dms.push({ to: m[1], ...body });
       return reply({ id: '1' });
     }
+    if ((m = path.match(/^\/channels\/(\d+)\/messages$/)) && method === 'GET') { // like Discord: the oldest ones after `after`, newest first
+      const after = BigInt(target.searchParams.get('after')), limit = Number(target.searchParams.get('limit'));
+      return reply((discord.written.get(m[1]) ?? []).filter(x => BigInt(x.id) > after).slice(0, limit).reverse());
+    }
+    if (method === 'DELETE' || path.endsWith('/bulk-delete')) return reply(null, 204);
     if (path.startsWith('/channels/')) {
       discord.channel.push(body);
       return reply({ id: path.match(/messages\/(\d+)$/)?.[1] ?? String(600000000000000000n + BigInt(discord.channel.length)) });
@@ -81,7 +98,7 @@ export async function setup() {
     DISCORD_APP_ID: APP, DISCORD_PUBLIC_KEY: publicKey, DISCORD_BOT_TOKEN: 'bot-secret', DISCORD_GUILD_ID: GUILD,
     TURSO_DATABASE_URL: url, SITE_URL: SITE, MANAGEMENT_USER_IDS: USERS.boss[0],
   };
-  const app = createApp({ createClient: () => client, fetcher, now: () => clock, sleep: async () => {} });
+  const app = createApp({ createClient: () => botClient, fetcher, now: () => clock, sleep: async () => {} });
   const pending = [];
   const execution = { waitUntil: p => pending.push(p) };
   const settle = async () => { while (pending.length) await pending.shift(); };
@@ -126,7 +143,7 @@ export async function setup() {
   const request = async (path, init = {}) => { const res = await app.fetch(new Request(BOT + path, init), env, execution); await settle(); return res; };
 
   return {
-    app, env, discord, client, command, request, signed, interaction, execution, settle,
+    app, env, discord, used, client, command, request, signed, interaction, execution, settle,
     advance: seconds => { clock += seconds; }, now: () => clock,
     query: async (sql, args = []) => (await client.execute({ sql, args })).rows,
     cron: async () => { await app.scheduled({}, env, execution); await settle(); },

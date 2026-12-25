@@ -9,8 +9,8 @@ The website that shows modlogs, handles Discord sign-in and runs the staff porta
 - Every warning, mute and ban needs evidence (an image or a link) and gets a **Modlog** with a private link. The member receives a DM with that link. Staff notes never reach the member.
 - Mutes and bans expire on their own; a job runs every minute and retries failed unbans.
 - `/giveaway start|end|reroll|cancel`, for Head Staff, Management and the Event Team. Members press **Enter**, and the same job draws the winners.
-- `/rank` and `/leaderboard`, for everyone. Levels and welcome messages come from the [helper](docs/HELPER.md), a small program that runs next to the Worker.
-- `/raid on|off`, for staff. The helper also notices raids by itself; see [How raid mode behaves](#how-raid-mode-behaves).
+- `/rank` and `/leaderboard`, for everyone. XP, welcome messages and raid protection come from the same every-minute job; see [docs/LEVELS.md](docs/LEVELS.md) to turn them on.
+- `/raid on|off`, for staff. LoungeBot also notices raids by itself, within a minute; see [How raid mode behaves](#how-raid-mode-behaves).
 - Permissions are by rank and checked on every command and every button press.
 
 See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by step, without a custom domain.
@@ -31,16 +31,15 @@ See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by st
 
 ## How levels behave
 
-- **XP:** 15 to 25 for a message, at most once a minute. Only the amount is stored, never what someone wrote; the helper doesn't ask Discord for message content.
+- **XP:** 15 to 25 for a message, at most once a minute. Only the amount is stored, never what someone wrote; LoungeBot doesn't ask Discord for message content.
 - **Level roles** are set in `LEVEL_ROLES`. Members have one at a time, and hear about a new one in a DM.
 - **The leaderboard** shows ten people a page. Only the person who opened it can turn the pages.
-- **Pictures:** `/rank` and `/leaderboard` answer with text at once, and the helper swaps it for an animated card a few seconds later. If the helper is off, the text stays.
-- **Leaving** hides someone from the leaderboard. Coming back restores their level; after 90 days it is deleted.
+- **Leaving** hides someone from the leaderboard, once LoungeBot notices. Coming back restores their level; after 90 days it is deleted.
 
 ## How raid mode behaves
 
 - **Turns on by itself** when ten people join within a minute and at least half have accounts under 14 days old, or when three new members start spamming at once. If the accounts are older it only tells staff, with a button.
-- **While on:** invites are paused and new people are timed out for up to an hour. It ends after an hour.
+- **While on:** invites are paused and new people are timed out for up to an hour, about 15 people a minute on the free Cloudflare plan. It ends after an hour.
 - **Undo** opens invites and lets everyone talk again, except people staff muted themselves. For half an hour after that, it only asks.
 - **Kicking** is never automatic. It needs a Senior Moderator, who confirms it.
 - **Spam:** a member of less than a week who sends 8 messages in 6 seconds, or writes in 5 channels in 15 seconds, is timed out for an hour and those messages are removed.
@@ -58,8 +57,7 @@ npm run check:worker  # bundles the Worker without deploying it
 
 | Path | Contents |
 | --- | --- |
-| `src/` | The Worker: `app.mjs` (routing), `interactions.mjs`, `commands.mjs`, `moderation.mjs`, `giveaways.mjs`, `evidence.mjs`, `embeds.mjs`, `permissions.mjs` |
-| `helper/` | The always-on part: levels and welcome messages |
+| `src/` | The Worker: `app.mjs` (routing), `interactions.mjs`, `commands.mjs`, `moderation.mjs`, `giveaways.mjs`, `evidence.mjs`, `embeds.mjs`, `permissions.mjs`; every minute: `watch.mjs`, `level-watch.mjs`, `raid-watch.mjs` |
 | `migrations/` | Database schema, shared with the website |
 | `scripts/` | `migrate.mjs`, `register-commands.mjs` |
 | `tests/` | End-to-end tests |
@@ -75,7 +73,6 @@ The website and the bot use the same Turso database. `migrations/` is identical 
 
 ## Known limits
 
-- LoungeBot shows as online only while the helper runs. Commands work either way.
 - Changes made directly in Discord (a manual unban or unmute) don't update records. Use `/edit ... revoke`.
 - Storing large images may exceed the CPU limit of the Workers free plan.
 - Foreign keys are declared, but the app doesn't rely on the database enforcing them.

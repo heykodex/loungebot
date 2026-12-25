@@ -14,5 +14,3 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run check:worker
-      - run: npm ci && npm test
-        working-directory: helper

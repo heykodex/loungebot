@@ -3,7 +3,7 @@
   "name": "loungebot",
   "main": "src/index.mjs",
   "compatibility_date": "2026-12-13",
-  // Expires mutes and bans, retries stuck unbans and tidies old rows.
+  // Expires mutes and bans, ends giveaways, and gives XP, welcomes and raid protection.
   "triggers": { "crons": ["* * * * *"] },
   // Public values. Secrets are added in the Cloudflare dashboard (or `npx wrangler secret put NAME`) and never committed.
   // SITE_URL is where the website lives; modlog links in DMs point there.

@@ -1,4 +1,4 @@
-/** Raid mode: /raid, and the buttons on the staff alert. The helper (helper/raids.mjs) carries out what is decided here. */
+/** Raid mode: /raid, and the buttons on the staff alert. raid-watch.mjs notices raids and carries out what is decided here. */
 import { UserError, randomId } from './util.mjs';
 import { assertCan } from './permissions.mjs';
 import { COLORS, simple } from './embeds.mjs';
@@ -23,9 +23,9 @@ async function turnOn(ctx, actor) {
   const now = ctx.now();
   const { fresh, raid } = await startRaid(ctx.db, { by: actor.id, reason: `Turned on by <@${actor.id}>.`, now });
   if (!fresh) return simple('Raid mode is already on', raid ? `It ends <t:${raid.ends_at}:R>.` : 'Try again in a moment.');
-  // Done here too, so it works even while the helper is off.
+  // Done here too, so it doesn't have to wait for the next check.
   const paused = await ctx.discord.pauseInvites(ctx.config.guildId, raid.ends_at).then(() => true, e => (console.error('pause invites', e.message), false));
-  return simple('🚨 Raid mode is on', `${paused ? 'Invites are paused.' : '⚠️ I couldn’t pause invites. LoungeBot needs **Manage Server** for that, so pause them yourself in Server Settings → Invites.'}\nNew people can’t talk for up to an hour. The details are in the staff alert.\nIt ends <t:${raid.ends_at}:R>, or with \`/raid off\`.`, paused ? COLORS.ok : COLORS.warn);
+  return simple('🚨 Raid mode is on', `${paused ? 'Invites are paused.' : '⚠️ I couldn’t pause invites. LoungeBot needs **Manage Server** for that, so pause them yourself in Server Settings → Invites.'}\nNew people can’t talk for up to an hour, from the next check within a minute. The details are in the staff alert.\nIt ends <t:${raid.ends_at}:R>, or with \`/raid off\`.`, paused ? COLORS.ok : COLORS.warn);
 }
 
 async function undo(ctx, actor, id) {
@@ -40,7 +40,7 @@ async function undo(ctx, actor, id) {
   const other = await ctx.db.one("SELECT 1 AS found FROM raids WHERE status='active'");
   const opened = other ? true : await ctx.discord.pauseInvites(ctx.config.guildId, null).then(() => true, e => (console.error('open invites', e.message), false));
   const held = await count(ctx.db, raid.id, now);
-  return simple('Raid mode is off', `${opened ? 'Invites work again.' : '⚠️ I couldn’t turn invites back on. Check Server Settings → Invites.'}${held ? `\n${people(held)} can talk again in a moment.` : ''}`, opened ? COLORS.ok : COLORS.warn);
+  return simple('Raid mode is off', `${opened ? 'Invites work again.' : '⚠️ I couldn’t turn invites back on. Check Server Settings → Invites.'}${held ? `\n${people(held)} can talk again within a few minutes.` : ''}`, opened ? COLORS.ok : COLORS.warn);
 }
 
 export async function raidCommand(ctx, actor, sub) {

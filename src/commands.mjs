@@ -267,7 +267,7 @@ export async function runComponent(ctx, interaction) {
   const [kind, a, b] = interaction.data.custom_id.split(':');
   if (kind === 'ml' && /^\d+$/.test(a)) return historyPage(ctx, actor, a, Number(b) || 0);
   if (kind === 'raid' || kind === 'raidgo') return raidButton(ctx, actor, kind, a, b);
-  if (kind === 'lb' && /^\d+$/.test(b)) return turnPage(ctx, interaction, a, Number(b));
+  if (kind === 'lb' && /^\d+$/.test(b)) return turnPage(ctx, a, Number(b));
   if (kind === 'gw' && (a === 'enter' || a === 'leave') && RECORD_ID.test(b)) return giveawayButton(ctx, interaction, a, b);
   if (kind === 'note') {
     assertCan(actor.rank, 'note');
