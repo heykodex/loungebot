@@ -1,6 +1,7 @@
-/** The bot Worker. Discord calls POST /interactions; a cron trigger expires mutes and bans. */
+/** The bot Worker. Discord calls POST /interactions; a cron trigger expires mutes and bans, and ends giveaways. */
 import { wrap } from './db.mjs';
 import { createDiscord } from './discord.mjs';
+import { runGiveaways } from './giveaways.mjs';
 import { handleInteraction } from './interactions.mjs';
 import { handleStaffAction } from './internal.mjs';
 import { housekeeping } from './moderation.mjs';
@@ -58,7 +59,8 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
     },
     async scheduled(_event, env, execution) {
       const ctx = context(env);
-      if (!ctx.missing) execution.waitUntil(housekeeping(ctx));
+      if (ctx.missing) return;
+      execution.waitUntil(housekeeping(ctx).finally(() => runGiveaways(ctx).catch(e => console.error('giveaways', e.message))));
     },
   };
 }

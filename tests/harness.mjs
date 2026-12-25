@@ -67,7 +67,10 @@ export async function setup() {
       discord.dms.push({ to: m[1], ...body });
       return reply({ id: '1' });
     }
-    if (path.startsWith('/channels/')) { discord.channel.push(body); return reply({ id: '1' }); }
+    if (path.startsWith('/channels/')) {
+      discord.channel.push(body);
+      return reply({ id: path.match(/messages\/(\d+)$/)?.[1] ?? String(600000000000000000n + BigInt(discord.channel.length)) });
+    }
     if (path.startsWith('/webhooks/')) { discord.replies.push(body); return reply({}); }
     throw new Error(`Unhandled Discord call: ${method} ${path}`);
   }

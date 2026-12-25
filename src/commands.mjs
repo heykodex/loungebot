@@ -3,6 +3,7 @@ import { UserError, randomId, parseModlogId, modlogUrl, RECORD_ID } from './util
 import { formatDuration } from './duration.mjs';
 import { assertCan, rankOf, RANKS, RANK_NAMES } from './permissions.mjs';
 import { issue, edit, addNote, editNote, getRecord } from './moderation.mjs';
+import { giveawayCommand, giveawayButton } from './giveaways.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
 const SUB = 1, STRING = 3, INTEGER = 4, BOOLEAN = 5, USER = 6, CHANNEL = 7, ROLE = 8, ATTACHMENT = 11;
@@ -31,6 +32,7 @@ const editing = action => ({
   ],
 });
 const rankOption = opt(STRING, 'rank', 'Staff rank', true, { choices: Object.keys(RANKS).map(r => ({ name: RANK_NAMES[RANKS[r]], value: r })) });
+const giveawayMessage = opt(STRING, 'message', 'Link of the giveaway message. Defaults to the latest one in this channel', false, { max_length: 200 });
 
 export const COMMANDS = [
   issuing('warn', 'Warn a member'),
@@ -51,6 +53,19 @@ export const COMMANDS = [
     options: [opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] })] },
   { name: 'view', description: 'View staff-only information', options: [
     { type: SUB, name: 'alts', description: 'See the alt accounts linked to a member', options: [opt(USER, 'user', 'Member', true)] },
+  ] },
+  { name: 'giveaway', description: 'Run a giveaway (Head Staff and the Event Team)', options: [
+    { type: SUB, name: 'start', description: 'Post a giveaway', options: [
+      opt(STRING, 'prize', 'What someone can win, e.g. 600 Robux', true, { max_length: 200 }),
+      opt(STRING, 'duration', 'How long it runs, e.g. 12h, 3d, 1w', true, { max_length: 20 }),
+      opt(INTEGER, 'winners', 'How many people win. Defaults to 1', false, { min_value: 1, max_value: 10 }),
+      opt(ROLE, 'role', 'Only members with this role can enter'),
+      opt(STRING, 'details', 'Anything else people should know', false, { max_length: 1000 }),
+      opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] }),
+    ] },
+    { type: SUB, name: 'end', description: 'End a giveaway now and draw the winners', options: [giveawayMessage] },
+    { type: SUB, name: 'reroll', description: 'Draw someone else instead of a winner', options: [opt(USER, 'user', 'The winner to replace, if there are several'), giveawayMessage] },
+    { type: SUB, name: 'cancel', description: 'Cancel a giveaway without a winner', options: [giveawayMessage] },
   ] },
   { name: 'post', description: 'Post a Marketplace listing (Looking For Developers or For Hire)' },
   { name: 'apply', description: 'Apply for a Marketplace skill role' },
@@ -221,6 +236,10 @@ export async function runCommand(ctx, interaction) {
     const sub = interaction.data.options[0];
     if (sub.name === 'alts') return viewAlts(ctx, actor, interaction, options(sub.options));
   }
+  if (name === 'giveaway') {
+    const sub = interaction.data.options[0];
+    return giveawayCommand(ctx, actor, interaction, sub.name, options(sub.options));
+  }
   if (name === 'modlogs') return historyPage(ctx, actor, targetFrom(interaction, o.user).id, 0);
   if (name === 'staff') return staffCommand(ctx, actor, interaction);
   throw new UserError('Unknown command.');
@@ -233,6 +252,7 @@ export async function runComponent(ctx, interaction) {
   const actor = await actorFrom(ctx, interaction);
   const [kind, a, b] = interaction.data.custom_id.split(':');
   if (kind === 'ml' && /^\d+$/.test(a)) return historyPage(ctx, actor, a, Number(b) || 0);
+  if (kind === 'gw' && (a === 'enter' || a === 'leave') && RECORD_ID.test(b)) return giveawayButton(ctx, interaction, a, b);
   if (kind === 'note') {
     assertCan(actor.rank, 'note');
     const pending = await ctx.db.one('DELETE FROM pending_notes WHERE id=? AND author_discord_id=? AND expires_at>=? RETURNING body', [a, actor.id, ctx.now()]);
