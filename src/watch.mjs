@@ -40,7 +40,7 @@ export async function watch(ctx, { settings, problems }) {
   const row = await db.one('UPDATE watch_state SET busy_until=? WHERE id=1 AND busy_until<=? RETURNING data', [now + BUSY_FOR, now]);
   if (!row) return; // the last run is still going
   const before = JSON.parse(row.data);
-  const state = { behind: {}, recent: {}, welcomes: [], welcomed: {}, warned: {}, raids: {}, ...before };
+  const state = { behind: {}, recent: {}, welcomes: [], welcomed: {}, warned: {}, raids: {}, read: [], ...before };
   let saved = false;
   // Two requests are always kept: one to save at the end, and one for a warning.
   const room = () => (ctx.clock() - started > RUN_FOR ? 0 : settings.requestLimit - 2 - ctx.requests());
@@ -68,6 +68,7 @@ export async function watch(ctx, { settings, problems }) {
       await Promise.all(greet.map(welcome));
     }
     saved = true;
+    if (settings.deleteJoins) await deleteJoins();
     if (raids) await raids.act();
     if (settings.levels) {
       await giveLevelRoles({ ctx, settings, names: state.server?.roles ?? {}, room, each, warn });
@@ -116,7 +117,9 @@ export async function watch(ctx, { settings, problems }) {
         }
         seen += page.length;
         for (const m of page) {
-          if (newer(m.id, until) || m.author?.bot || m.webhook_id || !m.author) continue;
+          if (newer(m.id, until)) continue;
+          if (m.type === JOINED && c.id === joinsIn && settings.deleteJoins) state.read.push([c.id, m.id]);
+          if (m.author?.bot || m.webhook_id || !m.author) continue;
           if (m.type === JOINED && c.id === joinsIn) joins.push({ id: m.author.id, at: timeOf(m.id) / 1000, avatar: m.author.avatar });
           else if (CHAT.has(m.type)) messages.push({ id: m.id, user: m.author.id, at: timeOf(m.id) / 1000, channel: c.id, places: [c.id, parents.get(c.id), parents.get(parents.get(c.id))] });
         }
@@ -135,6 +138,23 @@ export async function watch(ctx, { settings, problems }) {
     for (const j of joins) state.recent[j.id] = Math.floor(j.at);
     state.recent = Object.fromEntries(Object.entries(state.recent).filter(([, at]) => now - at < NEW_HERE).sort((a, b) => b[1] - a[1]).slice(0, 1000));
     return { joins, messages, recent: state.recent };
+  }
+
+  /** Removes Discord's own "someone joined" messages once they are read. What can't be removed now is tried again. */
+  async function deleteJoins() {
+    const old = idAt((now - 13 * 86400) * 1000); // Discord doesn't delete older ones in bulk
+    state.read = state.read.filter(([, id]) => newer(id, old)).slice(-500);
+    if (!state.read.length || room() < 1) return;
+    const channel = state.read[0][0], ids = [...new Set(state.read.filter(([c]) => c === channel).map(([, id]) => id))].slice(0, 100);
+    try { await discord.deleteMessages(channel, ids); } catch (e) {
+      if (e.status !== 404) {
+        console.error('join messages', e.message);
+        if (e.status === 403) await warn('delete joins', `LoungeBot can’t delete the join messages in <#${channel}>. It needs **Manage Messages** there.`);
+        return;
+      }
+    }
+    const done = new Set(ids);
+    state.read = state.read.filter(([, id]) => !done.has(id));
   }
 
   function queueWelcomes(joins) {

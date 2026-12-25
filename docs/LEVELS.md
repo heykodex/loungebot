@@ -6,7 +6,7 @@ These run inside the Worker, in the job that already runs every minute. Nothing 
 `0009_watch.sql` has to be applied first: `npm run db:migrate`, or the **Update database** action in `heykodex/devlounge-web`.
 
 ## 2. Discord
-- **Server Settings → Engagement:** choose a **System Messages Channel** and turn on the message for when someone joins. That is how LoungeBot sees who joined. A staff-only channel is best, because LoungeBot posts its own welcome. Boost messages go to the same channel, unless you turn them off.
+- **Server Settings → Engagement:** choose a **System Messages Channel** and turn on the message for when someone joins. That is how LoungeBot sees who joined. Discord posts boosts in the same channel. With `DELETE_JOIN_MESSAGES` on, LoungeBot removes each join message after reading it, usually within a minute, and leaves everything else. It needs **Manage Messages** there for that. Without it, a staff-only channel is best.
 - LoungeBot needs **View Channel** and **Read Message History** in that channel, and in every channel that gives XP. It doesn't need Message Content or Server Members Intent.
 - **Levels:** give it **Manage Roles**, and drag its role above every level role.
 - **Welcome:** **Send Messages** and **Embed Links** in the welcome channel.
@@ -25,6 +25,7 @@ These are in `vars` in `wrangler.jsonc`, because none of them is secret. A chang
 | `WELCOME_CHANNEL_ID` | Where people are welcomed |
 | `WELCOME_START_CHANNEL_ID` | The channel new people are pointed to |
 | `WELCOME_IMAGE_URL` | Optional. The picture in the welcome: `https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif` |
+| `DELETE_JOIN_MESSAGES` | Optional. `on` to delete Discord’s own join messages after reading them |
 | `RAID_ALERT_CHANNEL_ID` | A staff channel for raid alerts. Raid protection is off without it |
 | `RAID_ALERT_ROLE_ID` | Optional. A role to ping when raid mode turns on |
 | `REQUEST_LIMIT` | Optional. Only on the paid Cloudflare plan: how many requests one run may use, up to 1000 |

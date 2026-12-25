@@ -212,6 +212,34 @@ test('the welcome has the exact text, their picture and the GIF', async () => {
   assert.equal(w.posts(WELCOME).length, 1, 'leaving and rejoining isn’t a way to spam');
 });
 
+test('join messages are deleted after reading, and boosts and chat stay', async () => {
+  const w = await world({ DELETE_JOIN_MESSAGES: 'on' }), door = new RegExp(`^/channels/${DOOR}/messages`);
+  await w.minute();
+  w.write(DOOR, USERS.troll[0], { type: 8 }); w.write(DOOR, USERS.troll[0]);
+  const one = w.write(DOOR, ME, { type: 7 });
+  await w.run();
+  assert.deepEqual(w.d.did('DELETE', door).map(c => c.path), [`/channels/${DOOR}/messages/${one}`]);
+  assert.equal(w.posts(WELCOME).length, 1);
+  await w.next();
+  assert.equal(w.d.did('DELETE', door).length, 1, 'only once');
+  await w.minute();
+  const ids = [w.write(DOOR, w.account(700), { type: 7 }), w.write(DOOR, w.account(700), { type: 7, author: { id: id(50), bot: true } })];
+  w.d.failures.set(`POST /channels/${DOOR}/messages/bulk-delete`, { status: 403, code: 50013 });
+  await w.run(); await w.next();
+  assert.equal(w.posts(LOG).filter(m => /Manage Messages/.test(m.content)).length, 1);
+  assert.equal(w.posts(WELCOME).length, 2, 'people are welcomed anyway, and once');
+  w.d.failures.clear(); await w.next();
+  assert.deepEqual(new Set(w.d.did('POST', /bulk-delete/).at(-1).body.messages), new Set(ids));
+  await w.minute(); w.crowd(130, 700); await w.run(); await w.next();
+  assert.deepEqual(w.d.did('POST', /bulk-delete/).slice(-2).map(c => c.body.messages.length), [100, 30]);
+});
+
+test('join messages stay when that isn’t turned on', async () => {
+  const w = await world();
+  await w.minute(); w.join(ME); await w.run();
+  assert.equal(w.d.did('DELETE', /messages/).length, 0);
+});
+
 test('a shoutout welcomes a few people a minute and holds nobody', async () => {
   const w = await world();
   await w.minute(); w.crowd(200, 700); await w.run();
@@ -233,7 +261,7 @@ test('staff hear about it when joins can’t be seen', async () => {
 });
 
 test('a raid of new accounts turns raid mode on, and nobody is kicked by itself', async () => {
-  const w = await world();
+  const w = await world({ DELETE_JOIN_MESSAGES: 'on' });
   await w.minute(); w.crowd(9, 2); await w.run();
   assert.equal(w.posts(ALERT).length + w.held().length, 0);
   await w.minute(120); const raiders = w.crowd(100, 2); await w.run();

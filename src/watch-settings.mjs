@@ -30,6 +30,7 @@ export function readWatchSettings(env) {
     noXpChannels: new Set(noXp),
     welcomeChannel: id('WELCOME_CHANNEL_ID'), startChannel: id('WELCOME_START_CHANNEL_ID'),
     welcomeImage: /^https:\/\/\S+$/.test(env.WELCOME_IMAGE_URL ?? '') ? env.WELCOME_IMAGE_URL : null,
+    deleteJoins: env.DELETE_JOIN_MESSAGES === 'on',
     alertChannel: id('RAID_ALERT_CHANNEL_ID'), alertRole: id('RAID_ALERT_ROLE_ID'),
     // Cloudflare's free plan allows 50 outgoing requests per run. On the paid plan this can be higher.
     requestLimit: Math.min(1000, Math.max(20, Number(env.REQUEST_LIMIT) || 50)),
