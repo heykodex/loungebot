@@ -9,6 +9,8 @@
   // SITE_URL is where the website lives; modlog links in DMs point there.
   "vars": {
     "SITE_URL": "https://devlounge.cc",
+    // The Event Team: Event Organizer, Senior and Head. They can run /giveaway and see /view alts.
+    "EVENT_TEAM_ROLE_IDS": "1286190434263240764,1584109480042430576,1357087238105731287",
     // Levels, welcome messages and raid protection: see docs/LEVELS.md. Remove a line to turn that part off.
     "LEVELS": "on",
     "LEVEL_ROLES": "5:1585638672609575053,10:1585638634474963014,20:1585638488122851328,35:1585638426621771846,50:1585638320539439134,60:1585638136552230922",
