@@ -36,7 +36,7 @@ These are in `vars` in `wrangler.jsonc`, because none of them is secret. A chang
 The first run only notes where it starts. Older messages never give XP.
 
 ## Pictures
-`assets/levels` has a ready-made card for levels 0 to 100, a level-up card for each level that gives a role now, and the leaderboard banner. Higher levels get text, and other levels that give a role use their normal card.
+`assets/levels` has a ready-made card for levels 0 to 100, a level-up card for each level that gives a role now, and the leaderboard banner and divider. Higher levels get text, and other levels that give a role use their normal card.
 
 ## Limits
 - LoungeBot looks up which channel is the System Messages Channel every 10 minutes. Someone who joins in between, right after you change it, isn't welcomed.
