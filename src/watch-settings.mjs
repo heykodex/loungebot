@@ -32,6 +32,7 @@ export function readWatchSettings(env) {
     welcomeChannel: id('WELCOME_CHANNEL_ID'), startChannel: id('WELCOME_START_CHANNEL_ID'),
     welcomeImage: picture('WELCOME_IMAGE_URL'),
     boostChannel: id('BOOST_CHANNEL_ID'), boostImage: picture('BOOST_IMAGE_URL'),
+    showcaseChannel: id('SHOWCASE_CHANNEL_ID'),
     deleteJoins: env.DELETE_JOIN_MESSAGES === 'on',
     alertChannel: id('RAID_ALERT_CHANNEL_ID'), alertRole: id('RAID_ALERT_ROLE_ID'),
     // Cloudflare's free plan allows 50 outgoing requests per run. On the paid plan this can be higher.
@@ -41,6 +42,6 @@ export function readWatchSettings(env) {
     problems.push('WELCOME_START_CHANNEL_ID is missing, so nobody is welcomed.');
     settings.welcomeChannel = null;
   }
-  settings.on = settings.levels || !!settings.welcomeChannel || !!settings.alertChannel || !!settings.boostChannel;
+  settings.on = settings.levels || !!settings.welcomeChannel || !!settings.alertChannel || !!settings.boostChannel || !!settings.showcaseChannel;
   return { settings, problems };
 }

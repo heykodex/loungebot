@@ -39,6 +39,7 @@ export function createDiscord({ token, fetcher, sleep = ms => new Promise(r => s
     /** Until a time in seconds, or null to open them again. Discord allows up to a day. */
     pauseInvites: (guild, until) => call('PUT', `/guilds/${guild}/incident-actions`, { body: { invites_disabled_until: until == null ? null : new Date(until * 1000).toISOString() } }),
     editMessage: (channel, message, payload) => call('PATCH', `/channels/${channel}/messages/${message}`, { body: payload }),
+    react: (channel, message, emoji) => call('PUT', `/channels/${channel}/messages/${message}/reactions/${encodeURIComponent(emoji)}/@me`),
     getChannels: guild => call('GET', `/guilds/${guild}/channels`),
     getActiveThreads: guild => call('GET', `/guilds/${guild}/threads/active`),
     getMessages: (channel, after, limit) => call('GET', `/channels/${channel}/messages?after=${after}&limit=${limit}`),

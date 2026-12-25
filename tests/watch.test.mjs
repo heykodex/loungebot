@@ -471,3 +471,44 @@ test('a wrong setting only turns off its own part, and staff hear about it', asy
   assert.equal(w.posts(WELCOME).length, 1);
   assert.equal(w.posts(LOG).length, 1);
 });
+
+const reactions = w => w.d.calls.filter(c => c.method === 'PUT' && c.path.includes('/reactions/')).map(c => c.path);
+const starOn = m => `/channels/${OTHER}/messages/${m}/reactions/${encodeURIComponent('✨')}/@me`;
+
+test('showcase: every new message gets one star, and nothing else does', async () => {
+  const w = await world({ SHOWCASE_CHANNEL_ID: OTHER, LEVELS: '', RAID_ALERT_CHANNEL_ID: '' });
+  w.write(OTHER, ME, { ago: 600 });
+  await w.minute();
+  const post = w.write(OTHER, ME), reply = w.write(OTHER, ME, { type: 19 });
+  w.write(OTHER, ME, { author: { id: ME, bot: true } });
+  w.write(CHAT, ME);
+  await w.run(); await w.next();
+  assert.deepEqual(reactions(w), [post, reply].map(starOn));
+});
+
+test('showcase: a busy minute, a deleted post and Discord failing', async () => {
+  const w = await world({ SHOWCASE_CHANNEL_ID: OTHER });
+  await w.minute();
+  const posts = Array.from({ length: 25 }, (_, i) => w.write(OTHER, ME, { ago: 40 - i }));
+  w.d.failures.set(`PUT /channels/${OTHER}/messages/${posts[3]}`, { status: 404, code: 10008 });
+  await w.run(); await w.next(); await w.next();
+  assert.deepEqual(reactions(w), posts.map(starOn));
+  assert.ok(w.most() <= 48);
+  w.d.failures.clear();
+  await w.minute();
+  const late = w.write(OTHER, ME);
+  w.d.failures.set(`PUT /channels/${OTHER}/messages/${late}`, { status: 500 });
+  await w.run();
+  w.d.failures.clear();
+  const tried = reactions(w).length;
+  await w.next(); await w.next();
+  assert.deepEqual(reactions(w).slice(tried), [starOn(late)]);
+});
+
+test('showcase: without permission, staff hear about it once and the rest keeps working', async () => {
+  const w = await world({ SHOWCASE_CHANNEL_ID: OTHER });
+  w.d.failures.set(`PUT /channels/${OTHER}/messages`, { status: 403, code: 50013 });
+  for (let i = 0; i < 3; i++) { await w.minute(); w.write(OTHER, ME); await w.run(); }
+  assert.equal(w.posts(LOG).filter(m => /can’t react/.test(m.content)).length, 1);
+  gained(await w.xp(), 3);
+});
