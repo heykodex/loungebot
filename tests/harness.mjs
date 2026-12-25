@@ -24,7 +24,7 @@ export async function setup() {
   const publicKey = Buffer.from(await crypto.subtle.exportKey('raw', keys.publicKey)).toString('hex');
 
   const discord = {
-    calls: [], dms: [], replies: [], channel: [], closedDms: new Set(), failures: new Map(),
+    calls: [], webCalls: [], web: () => Response.json({ ok: false, error: 'no stub' }), dms: [], replies: [], channel: [], closedDms: new Set(), failures: new Map(),
     members: new Map(Object.entries({ owner: [], boss: [], mod: [ROLES.mod], senior: [ROLES.senior], troll: [], other: [] }).map(([k, roles]) => [USERS[k][0], roles])),
     timeouts: new Map(), bans: new Set(), files: new Map(),
     did: (method, pattern) => discord.calls.filter(c => c.method === method && pattern.test(c.path)),
@@ -33,6 +33,11 @@ export async function setup() {
 
   async function fetcher(input, init = {}) {
     const target = new URL(input), method = init.method ?? 'GET';
+    if (target.hostname === 'devlounge.cc') { // the website's signed Marketplace API
+      const call = { path: target.pathname, raw: String(init.body), body: JSON.parse(init.body), headers: init.headers };
+      discord.webCalls.push(call);
+      return discord.web(call);
+    }
     if (target.hostname === 'cdn.discordapp.com') {
       const file = discord.files.get(target.pathname);
       return file ? new Response(file) : new Response('gone', { status: 404 });
