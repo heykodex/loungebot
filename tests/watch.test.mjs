@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, USERS, ROLES, GUILD, text } from './harness.mjs';
 import { idAt } from '../src/watch.mjs';
-import { levelOf, progress, xpFor, xpForNext } from '../src/levels.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { levelOf, levelUpCard, progress, xpFor, xpForNext } from '../src/levels.mjs';
 import { readWatchSettings } from '../src/watch-settings.mjs';
 
 const id = n => String(555000000000000000n + BigInt(n));
@@ -385,6 +386,35 @@ test('/rank and the leaderboard answer everyone, ping nobody and have pages', as
   assert.match((await w.press('other', `lb:${ME}:99`)).reply.embeds[0].description, /^\*\*21\.\*\*/);
   const ack = async name => (await (await t.signed(t.interaction('other', { name, options: [] }))).json());
   assert.deepEqual([await ack('rank'), await ack('modlogs')], [{ type: 5 }, { type: 5, data: { flags: 64 } }]);
+});
+
+test('ready-made cards: every one the bot can ask for exists', async () => {
+  const LEVEL_CARDS_URL = 'https://example.com/cards/', w = await world({ LEVEL_CARDS_URL }), t = w.t;
+  const seen = [], see = e => { seen.push(e.image.url); return e.image.url; };
+  await w.setXp(xpFor(12) + 5);
+  const [rank] = (await t.command('other', 'rank')).embeds;
+  assert.equal(see(rank), 'https://example.com/cards/level-12.gif');
+  assert.equal(rank.title, undefined); assert.ok(rank.thumbnail.url); assert.match(rank.description, /#1/);
+  const [banner, list] = (await t.command('other', 'leaderboard')).embeds;
+  assert.equal(see(banner), 'https://example.com/cards/leaderboard.gif');
+  assert.match(list.description, /Level 12/);
+  await w.next();
+  assert.equal(see(w.d.dms.at(-1).embeds[0]), 'https://example.com/cards/level-12.gif', 'past the reward level: the normal card');
+  for (const { level } of readWatchSettings({ LEVEL_ROLES: JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '')).vars.LEVEL_ROLES }).settings.levelRoles) {
+    assert.match(levelUpCard({ levelCards: 'x' }, level), /up-/); seen.push(levelUpCard({ levelCards: 'x' }, level));
+  }
+  for (const level of [0, 100]) seen.push(levelUpCard({ levelCards: 'x' }, level));
+  for (const url of seen) assert.ok(existsSync(new URL(`../assets/levels/${url.split('/').at(-1)}`, import.meta.url)), url);
+  await w.setXp(xpFor(101));
+  const [high] = (await t.command('other', 'rank')).embeds;
+  assert.deepEqual([high.title, high.image], ['Level 101', undefined]);
+});
+
+test('turning the join message on is noticed by the next run', async () => {
+  const w = await world();
+  w.d.joinFlags = 1; await w.minute(700); await w.run();
+  w.d.joinFlags = 0; await w.minute(); w.join(ME); await w.run();
+  assert.equal(w.posts(WELCOME).length, 1);
 });
 
 test('a wrong setting only turns off its own part, and staff hear about it', async () => {

@@ -82,11 +82,13 @@ export async function watch(ctx, { settings, problems }) {
 
   /** Which channel Discord posts "someone joined" in, and what the level roles are called. Changes rarely. */
   async function lookAtServer() {
-    if (state.server && now - state.server.at < SERVER_CHECK) return;
+    // Without a channel to look in, it checks every minute, so turning the setting on works right away.
+    const needsJoins = settings.welcomeChannel || settings.alertChannel;
+    if (state.server && now - state.server.at < (needsJoins && !state.server.joins ? 45 : SERVER_CHECK)) return;
     const g = await discord.getGuild(config.guildId), wanted = new Set(settings.levelRoles.map(r => r.role));
     const quiet = !!((g.system_channel_flags ?? 0) & 1);
     state.server = { at: now, joins: quiet ? null : g.system_channel_id ?? null, roles: Object.fromEntries((g.roles ?? []).filter(r => wanted.has(r.id)).map(r => [r.id, r.name])) };
-    if (!state.server.joins && (settings.welcomeChannel || settings.alertChannel)) await warn('joins', 'LoungeBot can’t see who joins, so it can’t welcome people or notice raids. In Server Settings → Engagement, choose a **System Messages Channel** (a staff-only one is fine) and turn on the message for when someone joins.');
+    if (!state.server.joins && needsJoins) await warn('joins', 'LoungeBot can’t see who joins, so it can’t welcome people or notice raids. In Server Settings → Engagement, choose a **System Messages Channel** (a staff-only one is fine) and turn on the message for when someone joins.');
   }
 
   /** Everything new since the last run, or null the first time. */

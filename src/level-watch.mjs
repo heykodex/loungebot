@@ -1,5 +1,5 @@
 /** Gives XP and level roles. Part of the every-minute check in watch.mjs. */
-import { levelOf, xpFor } from './levels.mjs';
+import { levelOf, levelUpCard, xpFor } from './levels.mjs';
 import { avatarUrl } from './watch.mjs';
 
 const COOLDOWN = 60, KEEP_AFTER_LEAVING = 90 * 86400, LOOK_AGAIN = 86400;
@@ -54,8 +54,8 @@ export async function giveLevelRoles({ ctx, settings, names, room, each, warn })
 }
 
 /** Closed DMs are fine: they still have the role. */
-const congratulate = (ctx, user, level, role) => ctx.discord.dm(user.id, {
-  embeds: [{ title: `Level ${level}`, description: `🎉 You reached **level ${level}** in DevLounge and got the **${role}** role!`, color: 0x0a9bff, thumbnail: { url: avatarUrl(user) } }],
+const congratulate = (ctx, user, level, role, picture = levelUpCard(ctx.config, level)) => ctx.discord.dm(user.id, {
+  embeds: [{ ...(picture ? { image: { url: picture } } : { title: `Level ${level}` }), description: `🎉 You reached **level ${level}** in DevLounge and got the **${role}** role!`, color: 0x0a9bff, thumbnail: { url: avatarUrl(user) } }],
   allowed_mentions: { parse: [] },
 }).catch(e => { if (e.code !== 50007) console.error('level message', e.message); });
 

@@ -27,6 +27,7 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
       logChannelId: env.STAFF_LOG_CHANNEL_ID || null, staffApiSecret: env.STAFF_API_SECRET || null,
       verifyUrl: env.VERIFY_URL ?? `https://verify.${new URL(env.SITE_URL).hostname}`,
       eventTeamRoleIds: String(env.EVENT_TEAM_ROLE_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean),
+      levelCards: /^https:\/\/\S+$/.test(env.LEVEL_CARDS_URL ?? '') ? env.LEVEL_CARDS_URL.replace(/\/$/, '') : null,
       managementUserIds: String(env.MANAGEMENT_USER_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean),
     };
     const discord = createDiscord({ token: env.DISCORD_BOT_TOKEN, fetcher: counted, sleep });
