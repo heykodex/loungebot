@@ -1,7 +1,7 @@
 /** Giveaways: a message with an Enter button, and winners drawn by the every-minute job. */
 import { UserError, randomId } from './util.mjs';
 import { parseDuration } from './duration.mjs';
-import { RANKS } from './permissions.mjs';
+import { RANKS, inEventTeam } from './permissions.mjs';
 import { COLORS, clip, escapeMd, simple } from './embeds.mjs';
 import { explainDiscord } from './discord.mjs';
 
@@ -170,8 +170,7 @@ export async function drawOnTime(ctx, { id, ends_at }) {
   await refresh(ctx, id);
 }
 
-const mayRun = (ctx, actor, interaction) =>
-  actor.rank >= RANKS.head || (interaction.member.roles ?? []).some(r => ctx.config.eventTeamRoleIds.includes(r));
+const mayRun = async (ctx, actor, interaction) => actor.rank >= RANKS.head || inEventTeam(ctx.db, ctx.config, interaction.member);
 
 /** The giveaway a command is about: the given message, or the newest one in this channel. */
 async function find(ctx, interaction, input, status) {
@@ -278,7 +277,7 @@ async function reroll(ctx, actor, g, replace) {
 }
 
 export async function giveawayCommand(ctx, actor, interaction, sub, o) {
-  if (!mayRun(ctx, actor, interaction)) throw new UserError('Giveaways are for Head Staff, Management and the Event Team.');
+  if (!(await mayRun(ctx, actor, interaction))) throw new UserError('Giveaways are for Head Staff, Management and the Event Team.');
   if (sub === 'start') return start(ctx, actor, interaction, o);
   const g = await find(ctx, interaction, o.message, sub === 'reroll' ? 'ended' : 'active');
   if (sub === 'end') return endNow(ctx, actor, g);

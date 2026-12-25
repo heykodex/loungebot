@@ -74,5 +74,7 @@ For levels, welcome messages and raid protection, see [LEVELS.md](LEVELS.md).
 | Senior Moderator | also ban; edit, lift and re-time their own records and lower ranks' |
 | Head Staff | also edit anyone's records; `/giveaway` |
 | Management | also `/staff`. The server owner always has this rank |
+| Event Team | `/giveaway` and `/view alts`, no moderation. Can be added to someone who has a rank too |
+| Support | shown in `/staff list`, nothing else yet |
 
 Staff can't act on themselves, the server owner, bots, or anyone of their rank or higher.

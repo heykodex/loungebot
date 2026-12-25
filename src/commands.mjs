@@ -1,7 +1,7 @@
 /** Slash command definitions (registered with Discord) and their handlers. */
 import { UserError, randomId, parseModlogId, modlogUrl, RECORD_ID } from './util.mjs';
 import { formatDuration } from './duration.mjs';
-import { assertCan, rankOf, RANKS, RANK_NAMES } from './permissions.mjs';
+import { assertCan, inEventTeam, rankOf, RANKS, RANK_NAMES, TEAM_NAMES } from './permissions.mjs';
 import { issue, edit, addNote, editNote, getRecord } from './moderation.mjs';
 import { giveawayCommand, giveawayButton } from './giveaways.mjs';
 import { rankCommand, leaderboardCommand, turnPage } from './levels.mjs';
@@ -33,7 +33,7 @@ const editing = action => ({
     opt(STRING, 'edit-reason', 'Why you are editing', false, { max_length: 500 }),
   ],
 });
-const rankOption = opt(STRING, 'rank', 'Staff rank', true, { choices: Object.keys(RANKS).map(r => ({ name: RANK_NAMES[RANKS[r]], value: r })) });
+const rankOption = opt(STRING, 'rank', 'Staff rank or team', true, { choices: [...Object.keys(RANKS).map(r => ({ name: RANK_NAMES[RANKS[r]], value: r })), ...Object.entries(TEAM_NAMES).map(([value, name]) => ({ name, value }))] });
 const giveawayMessage = opt(STRING, 'message', 'Link of the giveaway message. Defaults to the latest one in this channel', false, { max_length: 200 });
 
 /** Commands whose reply everyone in the channel sees. All others answer privately. */
@@ -84,10 +84,10 @@ export const COMMANDS = [
   ] },
   { name: 'rank', description: 'See your level, or someone else’s', options: [opt(USER, 'user', 'Member')] },
   { name: 'leaderboard', description: 'See the most active members' },
-  { name: 'staff', description: 'Manage LoungeBot staff ranks', options: [
-    { type: SUB, name: 'set', description: 'Give a role or user a rank', options: [rankOption, opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
-    { type: SUB, name: 'remove', description: 'Remove a rank from a role or user', options: [opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
-    { type: SUB, name: 'list', description: 'Show configured ranks' },
+  { name: 'staff', description: 'Manage LoungeBot staff ranks and teams', options: [
+    { type: SUB, name: 'set', description: 'Give a role or user a rank, or add them to a team', options: [rankOption, opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
+    { type: SUB, name: 'remove', description: 'Remove a role or user from staff', options: [opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
+    { type: SUB, name: 'list', description: 'Show everyone on staff' },
   ] },
 ].map(command => ({ ...command, contexts: [0], integration_types: [0] }));
 
@@ -157,20 +157,30 @@ async function staffCommand(ctx, actor, interaction) {
   assertCan(actor.rank, 'staff.manage');
   const sub = interaction.data.options[0], o = options(sub.options);
   if (sub.name === 'list') {
-    const rows = await ctx.db.all('SELECT * FROM staff_permissions ORDER BY rank, subject_type');
-    const lines = rows.map(r => `${r.subject_type === 'role' ? `<@&${r.subject_id}>` : `<@${r.subject_id}>`} — ${RANK_NAMES[RANKS[r.rank]]}`);
-    return simple('Staff ranks', clip(lines.join('\n') || 'No ranks configured yet.', 4000));
+    const ranks = await ctx.db.all('SELECT subject_type, subject_id, rank FROM staff_permissions');
+    const teams = await ctx.db.all('SELECT subject_type, subject_id, team FROM staff_teams ORDER BY team');
+    const all = new Map(); // one line each, highest rank first, then the teams
+    for (const r of ranks.sort((a, b) => RANKS[b.rank] - RANKS[a.rank])) all.set(`${r.subject_type === 'role' ? '@&' : '@'}${r.subject_id}`, [RANK_NAMES[RANKS[r.rank]]]);
+    for (const r of teams) {
+      const who = `${r.subject_type === 'role' ? '@&' : '@'}${r.subject_id}`;
+      all.set(who, [...(all.get(who) ?? []), TEAM_NAMES[r.team]]);
+    }
+    const lines = [...all].map(([who, names]) => `<${who}> — ${names.join(', ')}`);
+    return simple('Staff ranks', clip(lines.join('\n') || 'Nobody is on the list yet.', 4000));
   }
   if (!!o.role === !!o.user) throw new UserError('Choose exactly one of `role` or `user`.');
   const [type, id] = o.role ? ['role', o.role] : ['user', o.user];
   if (type === 'role' && id === ctx.config.guildId) throw new UserError('`@everyone` can’t be a staff role.');
   const now = ctx.now();
-  const change = sub.name === 'set'
-    ? [`INSERT INTO staff_permissions (subject_type, subject_id, rank, added_by, created_at) VALUES (?,?,?,?,?)
-        ON CONFLICT (subject_type, subject_id) DO UPDATE SET rank=excluded.rank, added_by=excluded.added_by`, [type, id, o.rank, actor.id, now]]
-    : ['DELETE FROM staff_permissions WHERE subject_type=? AND subject_id=?', [type, id]];
-  await ctx.db.batch([change, ['INSERT INTO audit_log (actor_discord_id, action, subject_id, detail, created_at) VALUES (?,?,?,?,?)', [actor.id, `staff.${sub.name}`, id, o.rank ?? null, now]]]);
-  return simple('Staff ranks updated', `${type === 'role' ? `<@&${id}>` : `<@${id}>`} ${sub.name === 'set' ? `is now **${RANK_NAMES[RANKS[o.rank]]}**.` : 'no longer has a rank.'}`, COLORS.ok);
+  const team = TEAM_NAMES[o.rank];
+  const changes = team
+    ? [['INSERT OR IGNORE INTO staff_teams (subject_type, subject_id, team, added_by, created_at) VALUES (?,?,?,?,?)', [type, id, o.rank, actor.id, now]]]
+    : sub.name === 'set'
+    ? [[`INSERT INTO staff_permissions (subject_type, subject_id, rank, added_by, created_at) VALUES (?,?,?,?,?)
+        ON CONFLICT (subject_type, subject_id) DO UPDATE SET rank=excluded.rank, added_by=excluded.added_by`, [type, id, o.rank, actor.id, now]]]
+    : ['staff_permissions', 'staff_teams'].map(table => [`DELETE FROM ${table} WHERE subject_type=? AND subject_id=?`, [type, id]]);
+  await ctx.db.batch([...changes, ['INSERT INTO audit_log (actor_discord_id, action, subject_id, detail, created_at) VALUES (?,?,?,?,?)', [actor.id, `staff.${sub.name}`, id, o.rank ?? null, now]]]);
+  return simple('Staff updated', `${type === 'role' ? `<@&${id}>` : `<@${id}>`} ${team ? `is now in **${team}**.` : sub.name === 'set' ? `is now **${RANK_NAMES[RANKS[o.rank]]}**.` : 'is no longer on staff.'}`, COLORS.ok);
 }
 
 async function verifyMessage(ctx, interaction, o) {
@@ -197,8 +207,7 @@ async function verifyMessage(ctx, interaction, o) {
 }
 
 async function viewAlts(ctx, actor, interaction, o) {
-  const roles = interaction.member.roles ?? [];
-  if (!(actor.rank >= 1 || roles.some(r => ctx.config.eventTeamRoleIds.includes(r)))) throw new UserError('This is for DevLounge moderators and the Event Team.');
+  if (!(actor.rank >= 1 || await inEventTeam(ctx.db, ctx.config, interaction.member))) throw new UserError('This is for DevLounge moderators and the Event Team.');
   const id = o.user;
   const mine = await ctx.db.one('SELECT main_discord_id, detected_at FROM alt_links WHERE alt_discord_id=?', [id]);
   const alts = await ctx.db.all('SELECT alt_discord_id, detected_at FROM alt_links WHERE main_discord_id=? ORDER BY detected_at DESC LIMIT 25', [id]);
