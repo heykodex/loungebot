@@ -52,6 +52,9 @@ export const COMMANDS = [
   { name: 'view', description: 'View staff-only information', options: [
     { type: SUB, name: 'alts', description: 'See the alt accounts linked to a member', options: [opt(USER, 'user', 'Member', true)] },
   ] },
+  { name: 'post', description: 'Post a Marketplace listing (Looking For Developers or For Hire)' },
+  { name: 'apply', description: 'Apply for a Marketplace skill role' },
+  { name: 'status', description: 'See your Marketplace listings and skill applications' },
   { name: 'modlogs', description: 'View a member’s moderation history (staff only)', options: [opt(USER, 'user', 'Member', true)] },
   { name: 'staff', description: 'Manage LoungeBot staff ranks', options: [
     { type: SUB, name: 'set', description: 'Give a role or user a rank', options: [rankOption, opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
