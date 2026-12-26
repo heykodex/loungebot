@@ -227,7 +227,7 @@ test('unconfigured and unknown requests', async () => {
   assert.equal(res.status, 503);
 });
 
-test('/staff: Event Team and Support are on the list, without any moderation', async () => {
+test('/staff: the teams are on the list, without any moderation', async () => {
   const t = await setup(), staff = (sub, values = {}) => t.command('boss', 'staff', values, { sub });
   const [event, mod] = [USERS.other[0], USERS.mod[0]];
   assert.match(text(await staff('set', { rank: 'event', user: 'other' })), /is now in \*\*Event Team/);
@@ -236,10 +236,11 @@ test('/staff: Event Team and Support are on the list, without any moderation', a
   await staff('set', { rank: 'head', user: 'mod' });
   await staff('set', { rank: 'event', user: 'mod' });
   await staff('set', { rank: 'support', role: ROLES.mod });
+  assert.match(text(await staff('set', { rank: 'marketplace', user: 'troll' })), /is now in \*\*Marketplace Staff/);
   const list = (await staff('list')).embeds[0].description.split('\n');
   assert.equal(list[0], `<@${mod}> — Head Staff, Event Team`, 'a team doesn’t replace a rank');
   assert.ok(list.includes(`<@${event}> — Event Team`));
-  assert.ok(list.includes(`<@${USERS.troll[0]}> — Support`));
+  assert.ok(list.includes(`<@${USERS.troll[0]}> — Marketplace Staff, Support`));
   assert.ok(list.includes(`<@&${ROLES.mod}> — Moderator, Support`));
   for (const who of ['other', 'troll']) assert.match(text(await t.command(who, 'modlogs', { user: 'mod' })), /staff only/);
   assert.match(text(await t.command('troll', 'giveaway', { message: '900000000000000009' }, { sub: 'end' })), /Giveaways are for/);
