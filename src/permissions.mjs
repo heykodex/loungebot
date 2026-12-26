@@ -3,8 +3,8 @@ import { UserError } from './util.mjs';
 
 export const RANKS = { moderator: 1, senior: 2, head: 3, management: 4 };
 export const RANK_NAMES = { 1: 'Moderator', 2: 'Senior Moderator', 3: 'Head Staff', 4: 'Management' };
-/** Teams aren't ranks: they never allow moderation. Support is only listed for now. */
-export const TEAM_NAMES = { event: 'Event Team', support: 'Support' };
+/** Teams aren't ranks: they never allow moderation. Support and Marketplace are for the staff portal. */
+export const TEAM_NAMES = { event: 'Event Team', support: 'Support', marketplace: 'Marketplace Staff' };
 
 const REQUIRED = {
   warn: 1, mute: 1, note: 1, view: 1,

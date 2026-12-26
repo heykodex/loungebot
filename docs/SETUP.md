@@ -75,6 +75,6 @@ For levels, welcome messages and raid protection, see [LEVELS.md](LEVELS.md).
 | Head Staff | also edit anyone's records; `/giveaway` |
 | Management | also `/staff`. The server owner always has this rank |
 | Event Team | `/giveaway` and `/view alts`, no moderation. Can be added to someone who has a rank too |
-| Support | shown in `/staff list`, nothing else yet |
+| Support, Marketplace Staff | no moderation. Their team's pages in the staff portal, once they have a role that opens it |
 
 Staff can't act on themselves, the server owner, bots, or anyone of their rank or higher.
