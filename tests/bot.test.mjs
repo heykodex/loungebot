@@ -226,3 +226,26 @@ test('unconfigured and unknown requests', async () => {
   const res = await t.app.fetch(new Request('https://loungebot.example/interactions', { method: 'POST', body: '{}' }), {}, t.execution);
   assert.equal(res.status, 503);
 });
+
+test('ranks come from Discord roles and the Administrator permission, not only /staff set', async () => {
+  const t = await setup();
+  const body = { user: 'troll', reason: 'Spamming', 'evidence-link': 'https://example.com/p' };
+  // A Moderator role holder was never added with /staff set, and still moderates.
+  t.discord.members.set(USERS.other[0], ['1286650732899991552']);
+  assert.match(text(await t.command('other', 'warn', body)), /warn/i);
+  assert.match(text(await t.command('other', 'ban', { ...body, duration: '3d' })), /needs Senior Moderator/);
+  // Event Team gets the event commands but no moderation.
+  t.discord.members.set(USERS.other[0], ['1584110983700283402']);
+  assert.doesNotMatch(text(await t.command('other', 'view', { user: 'troll' }, { sub: 'alts' })), /for DevLounge moderators/);
+  assert.match(text(await t.command('other', 'warn', body)), /staff only/i);
+  // Administrator permission runs everything, whatever roles they hold.
+  t.discord.members.set(USERS.other[0], []); t.discord.perms.set(USERS.other[0], '8');
+  assert.doesNotMatch(text(await t.command('other', 'ban', { ...body, duration: '3d' })), /staff only|needs /);
+  assert.match(text(await t.command('other', 'staff', {}, { sub: 'list' })), /Staff ranks/);
+});
+
+test('/staff list needs no rank, but changing ranks still needs Management', async () => {
+  const t = await setup();
+  assert.match(text(await t.command('other', 'staff', {}, { sub: 'list' })), /Staff ranks/);
+  assert.match(text(await t.command('mod', 'staff', { rank: 'senior', user: 'other' }, { sub: 'set' })), /Management/);
+});

@@ -1,6 +1,7 @@
 /** Slash command definitions (registered with Discord) and their handlers. */
 import { UserError, randomId, parseModlogId, modlogUrl, RECORD_ID } from './util.mjs';
 import { formatDuration } from './duration.mjs';
+import { EVENT_TEAM_ROLES } from './staff-roles.mjs';
 import { assertCan, rankOf, RANKS, RANK_NAMES } from './permissions.mjs';
 import { issue, edit, addNote, editNote, getRecord } from './moderation.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
@@ -66,8 +67,8 @@ export const COMMANDS = [
 const options = list => Object.fromEntries((list ?? []).map(o => [o.name, o.value]));
 
 export async function actorFrom(ctx, interaction) {
-  const { user, roles } = interaction.member;
-  return { id: user.id, username: user.username, rank: await rankOf(ctx.db, ctx.config, user.id, roles) };
+  const { user, roles, permissions } = interaction.member;
+  return { id: user.id, username: user.username, rank: await rankOf(ctx.db, ctx.config, user.id, roles, permissions) };
 }
 
 function targetFrom(interaction, id) {
@@ -117,13 +118,13 @@ export async function historyPage(ctx, actor, targetId, page) {
 }
 
 async function staffCommand(ctx, actor, interaction) {
-  assertCan(actor.rank, 'staff.manage');
   const sub = interaction.data.options[0], o = options(sub.options);
   if (sub.name === 'list') {
     const rows = await ctx.db.all('SELECT * FROM staff_permissions ORDER BY rank, subject_type');
     const lines = rows.map(r => `${r.subject_type === 'role' ? `<@&${r.subject_id}>` : `<@${r.subject_id}>`} — ${RANK_NAMES[RANKS[r.rank]]}`);
     return simple('Staff ranks', clip(lines.join('\n') || 'No ranks configured yet.', 4000));
   }
+  assertCan(actor.rank, 'staff.manage');
   if (!!o.role === !!o.user) throw new UserError('Choose exactly one of `role` or `user`.');
   const [type, id] = o.role ? ['role', o.role] : ['user', o.user];
   if (type === 'role' && id === ctx.config.guildId) throw new UserError('`@everyone` can’t be a staff role.');
@@ -163,7 +164,7 @@ async function verifyMessage(ctx, interaction, o) {
 
 async function viewAlts(ctx, actor, interaction, o) {
   const roles = interaction.member.roles ?? [];
-  if (!(actor.rank >= 1 || roles.some(r => ctx.config.eventTeamRoleIds.includes(r)))) throw new UserError('This is for DevLounge moderators and the Event Team.');
+  if (!(actor.rank >= 1 || roles.some(r => EVENT_TEAM_ROLES.includes(r) || ctx.config.eventTeamRoleIds.includes(r)))) throw new UserError('This is for DevLounge moderators and the Event Team.');
   const id = o.user;
   const mine = await ctx.db.one('SELECT main_discord_id, detected_at FROM alt_links WHERE alt_discord_id=?', [id]);
   const alts = await ctx.db.all('SELECT alt_discord_id, detected_at FROM alt_links WHERE main_discord_id=? ORDER BY detected_at DESC LIMIT 25', [id]);

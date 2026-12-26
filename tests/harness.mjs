@@ -26,7 +26,7 @@ export async function setup() {
   const discord = {
     calls: [], webCalls: [], web: () => Response.json({ ok: false, error: 'no stub' }), dms: [], replies: [], channel: [], closedDms: new Set(), failures: new Map(),
     members: new Map(Object.entries({ owner: [], boss: [], mod: [ROLES.mod], senior: [ROLES.senior], troll: [], other: [] }).map(([k, roles]) => [USERS[k][0], roles])),
-    timeouts: new Map(), bans: new Set(), files: new Map(),
+    perms: new Map(), timeouts: new Map(), bans: new Set(), files: new Map(),
     did: (method, pattern) => discord.calls.filter(c => c.method === method && pattern.test(c.path)),
   };
   const reply = (body, status = 200) => status === 204 ? new Response(null, { status }) : Response.json(body, { status });
@@ -98,7 +98,7 @@ export async function setup() {
   }
   const interaction = (as, data, type = 2) => ({
     id: String(counter++), type, token: 'tok', guild_id: GUILD,
-    member: { user: user(as), roles: discord.members.get(USERS[as][0]) ?? [] }, data,
+    member: { user: user(as), roles: discord.members.get(USERS[as][0]) ?? [], permissions: discord.perms.get(USERS[as][0]) ?? '0' }, data,
   });
 
   /** Runs a slash command as someone and returns the reply Discord would show them. */

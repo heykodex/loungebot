@@ -59,6 +59,7 @@ DISCORD_APP_ID=... DISCORD_GUILD_ID=... DISCORD_BOT_TOKEN=... npm run discord:re
 ```
 
 ## 7. Add staff and try it
+Ranks already follow the DevLounge Discord roles (listed in `src/staff-roles.mjs`): Moderator roles are Moderator, Senior is Senior Moderator, Head is Head Staff, and Administrator and Founder roles are Management. Anyone with Discord's Administrator permission is Management too. Event Team roles may use `/view alts`. `/staff set` is only needed for extra people or roles:
 ```
 /staff set rank:Moderator role:@Moderators
 /staff set rank:Senior Moderator role:@Senior Mods
@@ -71,6 +72,6 @@ Then, with a test account: `/warn` it, check its DM, `/edit warn` it, and check 
 | Moderator | warn, mute, note, view modlogs |
 | Senior Moderator | also ban; edit, lift and re-time their own records and lower ranks' |
 | Head Staff | also edit anyone's records |
-| Management | also `/staff` |
+| Management | also change ranks with `/staff set` and `/staff remove`. Administrators can run every command. `/staff list` is open to everyone |
 
 Staff can't act on themselves, the server owner, bots, or anyone of their rank or higher.
