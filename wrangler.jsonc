@@ -22,9 +22,15 @@
     "SHOWCASE_CHANNEL_ID": "1583575330944323775",
     // Where the banners on the /panel messages are.
     "PANEL_IMAGES_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets",
+    // The server log: see docs/LOG.md. Remove the channel to turn it off. LOG_IGNORE_CHANNEL_IDS: channels or categories to leave out.
+    "LOG_CHANNEL_ID": "1586090456234852352",
+    "LOG_IGNORE_CHANNEL_IDS": "",
     "RAID_ALERT_CHANNEL_ID": "1585686119566151872",
     "WELCOME_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif"
   },
   "keep_vars": true,
+  // The live connection to Discord that writes the server log.
+  "durable_objects": { "bindings": [{ "name": "LOG", "class_name": "LogConnection" }] },
+  "migrations": [{ "tag": "log-v1", "new_sqlite_classes": ["LogConnection"] }],
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }

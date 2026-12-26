@@ -7,7 +7,7 @@ These run inside the Worker, in the job that already runs every minute. Nothing 
 
 ## 2. Discord
 - **Server Settings → Engagement:** choose a **System Messages Channel** and turn on the message for when someone joins. That is how LoungeBot sees who joined. A staff-only channel is best. Discord posts boosts in the same channel, so with `BOOST_CHANNEL_ID` LoungeBot posts its own thank-you where members can see it. If the channel has to be one that members see, `DELETE_JOIN_MESSAGES` removes each join message after reading it. That needs **Manage Messages** there.
-- LoungeBot needs **View Channel** and **Read Message History** in that channel, and in every channel that gives XP. It doesn't need Message Content or Server Members Intent.
+- LoungeBot needs **View Channel** and **Read Message History** in that channel, and in every channel that gives XP. This part doesn't need Message Content or Server Members Intent; the [server log](LOG.md) does.
 - **Levels:** give it **Manage Roles**, and drag its role above every level role.
 - **Welcome:** **Send Messages** and **Embed Links** in the welcome channel.
 - **Raid protection:** **Manage Server** (to pause invites), **Moderate Members**, **Kick Members** and **Manage Messages**, and it has to be able to post in the alert channel.

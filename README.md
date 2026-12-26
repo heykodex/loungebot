@@ -12,6 +12,7 @@ The website that shows modlogs, handles Discord sign-in and runs the staff porta
 - `/rank` and `/leaderboard`, for everyone. XP, welcome messages and raid protection come from the same every-minute job; see [docs/LEVELS.md](docs/LEVELS.md) to turn them on.
 - `/raid on|off`, for staff. LoungeBot also notices raids by itself, within a minute; see [How raid mode behaves](#how-raid-mode-behaves).
 - `/panel`, for administrators: posts one of the server's fixed messages (info, scam awareness, partner info, tickets or the market rules). Tickets are opened with a form in Discord and answered on the website, through its signed `/internal/tickets` API. `STAFF_API_SECRET` must match the website's.
+- The server log: joins, leaves, voice, roles, edited and deleted messages, tickets, listings and more in one private channel. See [docs/LOG.md](docs/LOG.md).
 - Permissions are by rank and checked on every command and every button press.
 
 See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by step, without a custom domain.

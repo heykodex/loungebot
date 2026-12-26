@@ -5,6 +5,7 @@ import { runGiveaways, drawOnTime } from './giveaways.mjs';
 import { handleInteraction } from './interactions.mjs';
 import { handleStaffAction } from './internal.mjs';
 import { housekeeping } from './moderation.mjs';
+import { feedLog } from './site-log.mjs';
 import { watch } from './watch.mjs';
 import { readWatchSettings } from './watch-settings.mjs';
 
@@ -74,6 +75,7 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
         await run('housekeeping', () => housekeeping(ctx));
         const next = await run('giveaways', () => runGiveaways(ctx));
         const watching = readWatchSettings(env);
+        if (env.LOG) { await run('log', () => feedLog(ctx, env)); watching.settings.requestLimit -= 2; } // the calls to the live connection
         if (next) watching.settings.requestLimit -= 20; // kept for drawing the winners
         await run('watch', () => watch(ctx, watching));
         if (next) await run('giveaway', () => drawOnTime(ctx, next));
