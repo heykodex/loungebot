@@ -166,6 +166,8 @@ test('every new level sends one DM, and a level with a role only its own', async
   const chat = async who => { await w.minute(); w.write(CHAT, who); await w.run(); };
   await w.setXp(xpFor(2) - 5); await chat(ME); await chat(ME);
   assert.deepEqual(said(), ['🎉 You reached **level 2** in DevLounge!']);
+  const [card] = w.d.dms.at(-1).embeds;
+  assert.equal(card.thumbnail, undefined); assert.ok(card.author.icon_url);
   assert.equal(w.d.dms[0].embeds[0].image.url, 'https://example.com/cards/level-2.gif');
   assert.equal(w.d.dms[0].to, ME);
   await w.setXp(xpFor(5) - 5); await chat(ME); await chat(ME);
