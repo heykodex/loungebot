@@ -6,6 +6,7 @@ import { issue, edit, addNote, editNote, getRecord } from './moderation.mjs';
 import { giveawayCommand, giveawayButton } from './giveaways.mjs';
 import { rankCommand, leaderboardCommand, turnPage } from './levels.mjs';
 import { raidCommand, raidButton } from './raids.mjs';
+import { marketRulesCommand, marketPost, marketTopic } from './market-rules.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
 const SUB = 1, STRING = 3, INTEGER = 4, BOOLEAN = 5, USER = 6, CHANNEL = 7, ROLE = 8, ATTACHMENT = 11;
@@ -55,6 +56,8 @@ export const COMMANDS = [
     ] },
   ] },
   { name: 'verifymessage', description: 'Post the verification message with its Start verification button (administrators)', default_member_permissions: '8',
+    options: [opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] })] },
+  { name: 'marketrules', description: 'Post the market rules message (administrators)', default_member_permissions: '8',
     options: [opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] })] },
   { name: 'view', description: 'View staff-only information', options: [
     { type: SUB, name: 'alts', description: 'See the alt accounts linked to a member', options: [opt(USER, 'user', 'Member', true)] },
@@ -261,6 +264,10 @@ export async function runCommand(ctx, interaction) {
   }
 
   if (name === 'verifymessage') return verifyMessage(ctx, interaction, o);
+  if (name === 'marketrules') {
+    if (!isAdministrator(interaction.member)) throw new UserError('Only administrators can post the market rules.');
+    return marketRulesCommand(ctx, o.channel ?? interaction.channel_id);
+  }
   if (name === 'view') {
     const sub = interaction.data.options[0];
     if (sub.name === 'alts') return viewAlts(ctx, actor, interaction, options(sub.options));
@@ -281,6 +288,8 @@ const noteSaved = ({ id, targetId }) => simple('📝 Note saved', `Staff-only no
 
 /** Buttons and menus. Permission is re-checked on every press. */
 export async function runComponent(ctx, interaction) {
+  if (interaction.data.custom_id === 'mr:post') return marketPost(ctx); // for everyone, like the topics
+  if (/^mr:(open|next)$/.test(interaction.data.custom_id)) return marketTopic(ctx, interaction.data.values?.[0]);
   const actor = await actorFrom(ctx, interaction);
   const [kind, a, b] = interaction.data.custom_id.split(':');
   if (kind === 'ml' && /^\d+$/.test(a)) return historyPage(ctx, actor, a, Number(b) || 0);

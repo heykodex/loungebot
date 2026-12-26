@@ -26,6 +26,7 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
       siteUrl: env.SITE_URL.replace(/\/$/, ''), appId: env.DISCORD_APP_ID, publicKey: env.DISCORD_PUBLIC_KEY, guildId: env.DISCORD_GUILD_ID,
       logChannelId: env.STAFF_LOG_CHANNEL_ID || null, staffApiSecret: env.STAFF_API_SECRET || null,
       verifyUrl: env.VERIFY_URL ?? `https://verify.${new URL(env.SITE_URL).hostname}`,
+      marketRulesImage: /^https:\/\/\S+$/.test(env.MARKET_RULES_IMAGE_URL ?? '') ? env.MARKET_RULES_IMAGE_URL : null,
       eventTeamRoleIds: String(env.EVENT_TEAM_ROLE_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean),
       levelCards: /^https:\/\/\S+$/.test(env.LEVEL_CARDS_URL ?? '') ? env.LEVEL_CARDS_URL.replace(/\/$/, '') : null,
       managementUserIds: String(env.MANAGEMENT_USER_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean),
