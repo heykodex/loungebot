@@ -3,28 +3,28 @@ import assert from 'node:assert/strict';
 import { setup } from './harness.mjs';
 import { TOPICS } from '../src/market-rules.mjs';
 
-const HERE = '555000000000000001', IMAGE = 'https://example.com/rules.gif';
+const HERE = '555000000000000001', IMAGES = 'https://example.com/assets';
 const press = async (t, as, custom_id, values) => {
   const i = { ...t.interaction(as, { custom_id, component_type: 3, values }), type: 3 };
   const res = await (await t.signed(i)).json();
   return { res, reply: t.discord.replies.at(-1) };
 };
 const command = async (t, as, permissions, options = []) => {
-  const i = t.interaction(as, { name: 'marketrules', options });
+  const i = t.interaction(as, { name: 'panel', options: [{ name: 'message', value: 'market' }, ...options] });
   i.member.permissions = permissions; i.channel_id = HERE;
   await t.signed(i);
   return JSON.stringify(t.discord.replies.at(-1));
 };
 
-test('/marketrules posts the rules with a menu and website buttons, for administrators only', async () => {
+test('/panel posts the rules with a menu and website buttons, for administrators only', async () => {
   const t = await setup();
-  t.env.MARKET_RULES_IMAGE_URL = IMAGE;
+  t.env.PANEL_IMAGES_URL = IMAGES;
   assert.match(await command(t, 'mod', '0'), /Only administrators/);
   assert.equal(t.discord.channel.length, 0);
 
   assert.match(await command(t, 'boss', '8'), new RegExp(HERE));
   const post = t.discord.channel.at(-1), [menu, buttons] = post.components;
-  assert.equal(post.embeds[0].image.url, IMAGE);
+  assert.equal(post.embeds[0].image.url, `${IMAGES}/market-rules.gif`);
   assert.deepEqual(menu.components[0].options.map(o => o.value), Object.keys(TOPICS));
   assert.deepEqual(buttons.components.map(b => b.custom_id ?? b.url), ['mr:post', 'https://devlounge.cc/marketplace/rules']);
   assert.deepEqual(post.allowed_mentions, { parse: [] });

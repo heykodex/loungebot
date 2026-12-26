@@ -2,6 +2,8 @@ import { formatDuration } from './duration.mjs';
 import { modlogUrl } from './util.mjs';
 
 export const COLORS = { warn: 0xf5b82e, mute: 0x0a9bff, ban: 0xff4d6a, note: 0x8b95a7, ok: 0x35d39a, error: 0xff4d6a, info: 0x0a9bff, update: 0x3fe0e8 };
+/** A panel's banner: a file in assets/, when PANEL_IMAGES_URL is set. */
+export const banner = (ctx, name) => (ctx.config.panelImages ? { image: { url: `${ctx.config.panelImages}/${name}.gif` } } : {});
 export const ACTION_LABEL = { warn: 'WARNING', mute: 'MUTE', ban: 'BAN' };
 
 /** Stops user-supplied text from forming masked links, formatting or mentions. */

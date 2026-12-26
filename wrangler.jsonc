@@ -20,8 +20,8 @@
     "BOOST_CHANNEL_ID": "1583575906482655455",
     "BOOST_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/boost.gif",
     "SHOWCASE_CHANNEL_ID": "1583575330944323775",
-    // The banner on the /marketrules message.
-    "MARKET_RULES_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/market-rules.gif",
+    // Where the banners on the /panel messages are.
+    "PANEL_IMAGES_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets",
     "RAID_ALERT_CHANNEL_ID": "1585686119566151872",
     "WELCOME_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif"
   },
