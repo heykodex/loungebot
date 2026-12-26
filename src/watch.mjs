@@ -1,7 +1,7 @@
 /**
  * Runs every minute: gives XP, welcomes people and notices raids.
- * A Worker can't keep a connection to Discord open, so it reads what is new since the last run instead. It only looks at
- * who wrote, where and when. It never asks Discord for message content and never stores any.
+ * It doesn't use the server log's live connection (log-connection.mjs), so either works without the other. It reads what
+ * is new since the last run, and only looks at who wrote, where and when. It never asks for message content or stores any.
  *
  * Everything counts requests: the free plan stops a run after 50. Whatever doesn't fit waits for the next minute.
  */
