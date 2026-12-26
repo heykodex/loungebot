@@ -1,6 +1,6 @@
 # The server log
 
-Clover writes everything that happens in the server to one private channel, the way Dyno does:
+The DevLounge bot writes everything that happens in the server to one private channel, the way Dyno does:
 
 - **Members:** joins (with the age of the account), leaves (with the roles they had), kicks, bans, unbans, timeouts, roles, nicknames, names, pictures and boosts.
 - **Messages:** edited, deleted (with who deleted them, when a moderator did) and deleted in bulk.
@@ -12,8 +12,8 @@ Bots' own messages, private threads and **reports about staff** are left out, an
 
 ## Setting it up
 1. In the [Discord Developer Portal](https://discord.com/developers/applications) → the app → **Bot**, turn on **Server Members Intent** and **Message Content Intent**.
-2. Give Clover's role **View Audit Log**, and **View Channel**, **Send Messages** and **Embed Links** in the log channel. It only sees messages in channels it can view.
-3. **Make the channel private.** The log repeats deleted messages, including ones from staff channels. While everyone can read the channel, Clover asks for that and logs nothing.
+2. Give the DevLounge bot's role **View Audit Log**, and **View Channel**, **Send Messages** and **Embed Links** in the log channel. It only sees messages in channels it can view.
+3. **Make the channel private.** The log repeats deleted messages, including ones from staff channels. While everyone can read the channel, the DevLounge bot asks for that and logs nothing.
 
 | Name (in `wrangler.jsonc`) | Value |
 | --- | --- |

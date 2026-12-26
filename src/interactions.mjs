@@ -27,7 +27,7 @@ export async function handleInteraction(ctx, request, waitUntil) {
   const command = interaction.type === 2, modal = interaction.type === 5;
   if (!command && !modal && interaction.type !== 3) return json({ error: 'unsupported' }, 400);
   if (interaction.guild_id !== ctx.config.guildId || !interaction.member)
-    return json({ type: 4, data: { flags: 64, content: 'LoungeBot only works inside the DevLounge server.' } });
+    return json({ type: 4, data: { flags: 64, content: 'The DevLounge bot only works inside the DevLounge server.' } });
 
   if (!command && interaction.data.custom_id.startsWith('lb:') && notTheirs(interaction))
     return json({ type: 4, data: { flags: 64, content: 'Only the person who opened this leaderboard can turn its pages. Use `/leaderboard` to get your own.' } });

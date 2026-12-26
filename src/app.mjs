@@ -45,13 +45,13 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
   return {
     async fetch(request, env, execution) {
       const path = new URL(request.url).pathname.replace(/(.)\/$/, '$1');
-      if (path === '/') return new Response('LoungeBot is running.', { headers: TEXT });
+      if (path === '/') return new Response('The DevLounge bot is running.', { headers: TEXT });
       if (path !== '/interactions' && path !== '/internal/staff-action') return new Response('Not found', { status: 404, headers: TEXT });
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: TEXT });
       const ctx = context(env);
       if (ctx.missing) {
         console.error('Not configured:', ctx.missing.join(', '));
-        return new Response('LoungeBot isn’t set up yet.', { status: 503, headers: TEXT });
+        return new Response('The DevLounge bot isn’t set up yet.', { status: 503, headers: TEXT });
       }
       if (path === '/internal/staff-action') {
         // The dashboard's door into moderation. Off until a shared secret is set.

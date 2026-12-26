@@ -1,5 +1,5 @@
 /**
- * Clover's live connection to Discord, for the server log. A Durable Object: one small program Cloudflare keeps running.
+ * The DevLounge bot's live connection to Discord, for the server log. A Durable Object: one small program Cloudflare keeps running.
  *
  * It holds the connection open, writes down what it needs to describe a change (names, roles, who is in voice, and the last
  * three days of messages) and posts cards in the log channel. It never answers commands or punishes anyone, so if it stops,
@@ -177,7 +177,7 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
       }
       if (t === 'RESUMED') { this.set('tries', null); this.set('retryAt', null); return; }
       if (t === 'GUILD_CREATE') return d.id === this.guild ? this.start(d, at) : undefined;
-      if (d?.guild_id !== this.guild) return; // Clover is in other servers too
+      if (d?.guild_id !== this.guild) return; // the DevLounge bot is in other servers too
       const me = this.get('me');
       switch (t) {
         case 'GUILD_MEMBERS_CHUNK': return this.chunk(d, at);
@@ -223,7 +223,7 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
           if (!this.watched(d.channel_id)) return;
           const known = d.ids.map(id => this.message(id)).filter(Boolean).sort((a, b) => (pad(a.id) < pad(b.id) ? -1 : 1));
           for (const m of known) this.sql.exec('DELETE FROM messages WHERE id=?', pad(m.id));
-          if (!known.length) return; // only join messages and bot posts, which Clover tidies up by itself
+          if (!known.length) return; // only join messages and bot posts, which the DevLounge bot tidies up by itself
           return this.add(messagesPurged(d.channel_id, d.ids.length, known, at), `bulk:${d.channel_id}`);
         }
         case 'CHANNEL_CREATE': case 'CHANNEL_UPDATE': case 'THREAD_UPDATE':
@@ -269,13 +269,13 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
       if (mine) {
         const can = (g.roles ?? []).filter(r => r.id === g.id || mine.roles.includes(r.id)).reduce((n, r) => n | BigInt(r.permissions), 0n);
         const blind = !(can & (8n | 128n)); // Administrator or View Audit Log
-        if (blind && !this.get('blind')) this.add({ title: 'Clover can’t see who does things', tone: 'warn', text: 'Give Clover’s role the **View Audit Log** permission. Without it, bans, kicks, channel and role changes aren’t logged.', at });
+        if (blind && !this.get('blind')) this.add({ title: 'The DevLounge bot can’t see who does things', tone: 'warn', text: 'Give the DevLounge bot’s role the **View Audit Log** permission. Without it, bans, kicks, channel and role changes aren’t logged.', at });
         this.set('blind', blind || null);
       }
       if (!this.get('hello')) { this.set('hello', at); this.add({ title: 'The server log is on', tone: 'good', text: 'Everything that happens from now on shows up here.', at }); }
       const less = this.get('less') ?? 0;
       if (!less) this.set('toldLess', null);
-      if (less && this.get('toldLess') !== less) { this.set('toldLess', less); this.add({ title: 'Some things can’t be logged', tone: 'warn', text: `Turn on **${less > 1 ? 'Server Members Intent** and **' : ''}Message Content Intent** for Clover in the Discord Developer Portal. Without it, ${less > 1 ? 'joins, leaves and ' : ''}deleted and edited messages are missing.`, at }); }
+      if (less && this.get('toldLess') !== less) { this.set('toldLess', less); this.add({ title: 'Some things can’t be logged', tone: 'warn', text: `Turn on **${less > 1 ? 'Server Members Intent** and **' : ''}Message Content Intent** for the DevLounge bot in the Discord Developer Portal. Without it, ${less > 1 ? 'joins, leaves and ' : ''}deleted and edited messages are missing.`, at }); }
     }
     /** The log repeats deleted messages, so it stays silent while everyone can read the channel. */
     checkPrivate(c, at) {

@@ -2,7 +2,7 @@
   "name": "loungebot",
   "version": "1.0.0",
   "private": true,
-  "description": "LoungeBot: DevLounge's Discord moderation bot, running on Cloudflare Workers.",
+  "description": "The DevLounge Discord bot, running on Cloudflare Workers.",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {

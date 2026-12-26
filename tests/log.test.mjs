@@ -28,7 +28,7 @@ function live({ env = {}, intentsOff = false } = {}) {
   const pass = async ms => { const end = t + ms; while (store.alarm != null && store.alarm <= end) { t = Math.max(t, store.alarm); store.alarm = null; await o.alarm(); if (ws()?.sent.at(-1)?.op === 1) await raw({ op: 11 }); } t = end; };
   const cards = () => posts.flatMap(p => p.body.embeds);
   const member = (id, name, roles = [], extra = {}) => ({ user: { id, username: name, avatar: null, ...extra.user }, nick: extra.nick ?? null, roles, joined_at: '2026-01-01T00:00:00Z' });
-  const guild = (g = {}) => ({ id: GUILD, roles: [{ id: GUILD, permissions: '1024' }, { id: '5', permissions: ADMIN_VIEW }], members: [member(ME, 'LoungeBot', ['5'])], voice_states: [], threads: [],
+  const guild = (g = {}) => ({ id: GUILD, roles: [{ id: GUILD, permissions: '1024' }, { id: '5', permissions: ADMIN_VIEW }], members: [member(ME, 'DevLounge', ['5'])], voice_states: [], threads: [],
     channels: [{ id: LOG, type: 0, permission_overwrites: [{ id: GUILD, allow: '0', deny: '1024' }] }, { id: CHAT, type: 0 }, { id: VC1, type: 2 }, { id: VC2, type: 2 }, { id: FORUM, type: 15 }, { id: STAFFCAT, type: 4 }, { id: SECRET, type: 0, parent_id: STAFFCAT }], ...g });
   const people = [member(USERS.troll[0], 'troll', ['1']), member(USERS.mod[0], 'mira', ['1', '2'])];
   const ready = async (g, list = people) => {
@@ -71,7 +71,7 @@ test('joins, leaves, kicks and bans', async () => {
   assert.equal(left.title, 'Member left'); assert.equal(left.fields[0].value, '<@&1>');
   assert.equal(kick.title, 'Member kicked'); assert.match(kick.description, new RegExp(`By:\\*\\* <@${USERS.boss[0]}>[\\s\\S]*spam`)); assert.equal(kick.fields[0].value, '<@&1> <@&2>');
   assert.equal(ban.title, 'Member banned');
-  assert.equal(rest.length, 0, 'Clover’s own ban is logged with its modlog instead');
+  assert.equal(rest.length, 0, 'The DevLounge bot’s own ban is logged with its modlog instead');
 });
 
 test('role changes say who did it, in either order, and nicknames too', async () => {
@@ -130,7 +130,7 @@ test('bulk deletes list what was removed; messages are forgotten after three day
   await l.event('MESSAGE_CREATE', say(ids[0], 'one')); await l.event('MESSAGE_CREATE', say(ids[1], 'two'));
   await l.event('MESSAGE_DELETE_BULK', { ids, channel_id: CHAT });
   await l.event('GUILD_AUDIT_LOG_ENTRY_CREATE', { id: '1', action_type: 73, user_id: USERS.mod[0], target_id: CHAT, options: { count: '3' } });
-  await l.event('MESSAGE_DELETE_BULK', { ids: ['5', '6'], channel_id: CHAT }); // unknown: Clover tidying up
+  await l.event('MESSAGE_DELETE_BULK', { ids: ['5', '6'], channel_id: CHAT }); // unknown: the DevLounge bot tidying up
   await l.pass(7000);
   assert.equal(l.cards().length, 1); assert.equal(l.cards()[0].title, '3 messages deleted at once'); assert.match(l.cards()[0].description, /one[\s\S]*two[\s\S]*By/);
   const old = snow(l.clock.now); await l.event('MESSAGE_CREATE', say(old, 'old'));
@@ -248,7 +248,7 @@ test('messages stay within Discord’s limits', () => {
   assert.ok(madeAt(USERS.troll[0]) > 1420070400);
 });
 
-test('website events and Clover’s own actions, without reports about staff or private words', async () => {
+test('website events and the DevLounge bot’s own actions, without reports about staff or private words', async () => {
   const t = await setup(), got = [];
   await t.client.executeMultiple(`CREATE TABLE marketplace_posts (id TEXT PRIMARY KEY, title TEXT, type TEXT, user_discord_id TEXT, user_username TEXT);
     CREATE TABLE skill_applications (id TEXT PRIMARY KEY, skill TEXT, tier INTEGER, user_discord_id TEXT, user_username TEXT);

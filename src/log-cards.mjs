@@ -123,14 +123,14 @@ function details(d, made) {
   return out;
 }
 
-/** An audit log entry, as [key, entry], or null when it is logged somewhere else or says nothing. `me` is Clover's own ID. */
+/** An audit log entry, as [key, entry], or null when it is logged somewhere else or says nothing. `me` is the DevLounge bot's own ID. */
 export function fromAudit(d, users, at, me) {
   const type = d.action_type, by = d.user_id, own = by === me, reason = d.reason, o = d.options ?? {}, target = d.target_id;
   const who = () => users(target) ?? { id: target, name: target }, base = { by, reason, at };
   switch (type) {
     case 20: return [`left:${target}`, { ...base, title: 'Member kicked', tone: 'bad', user: who(), text: `<@${target}>` }];
     case 21: return [null, { ...base, title: 'Inactive members removed', tone: 'bad', text: `**Removed:** ${Number(o.members_removed) || 0}\n**Inactive for:** ${Number(o.delete_member_days) || 0} days` }];
-    // Clover's own bans and mutes are logged with their modlog instead.
+    // The DevLounge bot's own bans and mutes are logged with their modlog instead.
     case 22: return own ? null : [`ban:${target}`, { ...base, title: 'Member banned', tone: 'bad', user: who(), text: `<@${target}>` }];
     case 23: return [`unban:${target}`, { ...base, title: 'Member unbanned', tone: 'good', user: who(), text: `<@${target}>` }];
     case 24: {

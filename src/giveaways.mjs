@@ -28,7 +28,7 @@ export function shuffle(list) {
 const serverName = g => escapeMd(g.server_name);
 const joinButton = g => ({ type: 2, style: 5, label: clip(`Join ${g.server_name}`, 80), url: g.server_invite });
 
-/** Is this person in the other server? null when LoungeBot isn't in that server, so it can't tell. */
+/** Is this person in the other server? null when the DevLounge bot isn't in that server, so it can't tell. */
 async function inServer(ctx, server, user) {
   try { return !!(await ctx.discord.getMember(server, user)); } catch (e) {
     if (e.code === 50001 || e.code === 10004) return null;
@@ -105,7 +105,7 @@ async function pick(ctx, g, need, taken = new Set()) {
     taken.add(person);
     winners.push(id);
   }
-  if (unsure && done) await ctx.staffLog(`⚠️ LoungeBot is no longer in **${serverName(g)}**, so it couldn’t check if the winner of the giveaway for **${escapeMd(g.prize)}** is still there. Check it before the prize is paid.`);
+  if (unsure && done) await ctx.staffLog(`⚠️ The DevLounge bot is no longer in **${serverName(g)}**, so it couldn’t check if the winner of the giveaway for **${escapeMd(g.prize)}** is still there. Check it before the prize is paid.`);
   return { winners, gone, done };
 }
 const drop = (ctx, g, ids) => ctx.db.exec('DELETE FROM giveaway_entries WHERE giveaway_id=? AND discord_id IN (SELECT value FROM json_each(?))', [g.id, JSON.stringify(ids)]);
@@ -139,7 +139,7 @@ async function announce(ctx, id) {
     await ctx.db.exec('UPDATE giveaways SET announced_at=? WHERE id=?', [ctx.now(), id]);
   } catch (e) {
     await ctx.db.exec('UPDATE giveaways SET announce_attempts=announce_attempts+1 WHERE id=?', [id]);
-    if (g.announce_attempts === 0) await ctx.staffLog(`⚠️ Couldn’t announce the winners of a giveaway in <#${g.channel_id}>. LoungeBot will try again a few times. The winners are saved.`);
+    if (g.announce_attempts === 0) await ctx.staffLog(`⚠️ Couldn’t announce the winners of a giveaway in <#${g.channel_id}>. The DevLounge bot will try again a few times. The winners are saved.`);
     throw e;
   }
 }
@@ -187,7 +187,7 @@ async function find(ctx, interaction, input, status) {
   return g;
 }
 
-/** The server behind an invite link, once it is certain that LoungeBot can see who is in it. */
+/** The server behind an invite link, once it is certain that the DevLounge bot can see who is in it. */
 async function findServer(ctx, actor, input, endsAt) {
   const code = String(input).trim().match(/^<?(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([\w-]{2,100})\/?(?:\?\S*)?>?$/i)?.[1];
   if (!code) throw new UserError('For `server`, paste an invite link, such as `https://discord.gg/example`.');
@@ -197,7 +197,7 @@ async function findServer(ctx, actor, input, endsAt) {
   if (id === ctx.config.guildId) throw new UserError('That invite is for DevLounge. People are already here, so leave `server` empty.');
   if (invite.expires_at && Date.parse(invite.expires_at) / 1000 < endsAt) throw new UserError('That invite stops working before the giveaway ends. Ask for one that never expires.');
   if ((await inServer(ctx, id, actor.id)) === null)
-    throw new UserError(`LoungeBot can’t see who is in **${escapeMd(name)}** yet. Someone who manages that server has to [add it there](https://discord.com/oauth2/authorize?client_id=${ctx.config.appId}&scope=bot&permissions=0&guild_id=${id}). It needs no permissions. Then run this command again.`);
+    throw new UserError(`The DevLounge bot can’t see who is in **${escapeMd(name)}** yet. Someone who manages that server has to [add it there](https://discord.com/oauth2/authorize?client_id=${ctx.config.appId}&scope=bot&permissions=0&guild_id=${id}). It needs no permissions. Then run this command again.`);
   return { server_id: id, server_name: name, server_invite: `https://discord.gg/${code}` };
 }
 
@@ -222,7 +222,7 @@ async function start(ctx, actor, interaction, o) {
     g.message_id = (await ctx.discord.send(g.channel_id, { ...message(g, 0, []), nonce: `${g.id.slice(0, 24)}s`, enforce_nonce: true })).id;
   } catch (e) {
     await ctx.db.exec('DELETE FROM giveaways WHERE id=?', [g.id]);
-    if ([50001, 50013].includes(e.code)) throw new UserError(`I can’t post in <#${g.channel_id}>. Give LoungeBot **View Channel**, **Send Messages** and **Embed Links** there.`);
+    if ([50001, 50013].includes(e.code)) throw new UserError(`I can’t post in <#${g.channel_id}>. Give the DevLounge bot **View Channel**, **Send Messages** and **Embed Links** there.`);
     throw e.status ? new UserError(explainDiscord(e)) : e;
   }
   await ctx.db.batch([['UPDATE giveaways SET message_id=? WHERE id=?', [g.message_id, g.id]], audit(actor.id, 'start', g, clip(`${g.host_discord_id === actor.id ? '' : `for ${g.host_discord_id}: `}${prize}`, 200), now)]);

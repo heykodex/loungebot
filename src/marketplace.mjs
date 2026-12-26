@@ -1,5 +1,5 @@
 /**
- * Marketplace in Discord. LoungeBot keeps no marketplace data: every command and button asks the website's signed API, so
+ * Marketplace in Discord. The DevLounge bot keeps no marketplace data: every command and button asks the website's signed API, so
  * the website and Discord always show the same listings, queue positions and permissions. Who is asking comes from Discord's
  * signed interaction; permission for staff actions is re-checked by the website from the person's live roles.
  */

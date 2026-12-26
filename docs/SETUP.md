@@ -1,4 +1,4 @@
-# Deploying LoungeBot from GitHub
+# Deploying the DevLounge bot from GitHub
 
 No domain needed. The bot gets a free `workers.dev` address and Discord only needs that.
 
@@ -25,7 +25,7 @@ Open this with your Application ID. `1099511627780` is Ban Members plus Moderate
 
 `https://discord.com/oauth2/authorize?client_id=APP_ID&scope=bot+applications.commands&permissions=1099511627780`
 
-In **Server Settings → Roles**, drag the LoungeBot role **above every role it needs to moderate**. If you use a staff log channel, let the bot view and post in it. For giveaways it needs View Channel, Send Messages and Embed Links in that channel.
+In **Server Settings → Roles**, drag the DevLounge bot role **above every role it needs to moderate**. If you use a staff log channel, let the bot view and post in it. For giveaways it needs View Channel, Send Messages and Embed Links in that channel.
 
 ## 4. Deploy from this repository
 In the Cloudflare dashboard: **Workers & Pages → Create → Import a repository**, choose `heykodex/loungebot`. Keep the Worker name **`loungebot`** (it must match `name` in `wrangler.jsonc`) and the default deploy command `npx wrangler deploy`. Cloudflare builds and deploys on every push to `main`.

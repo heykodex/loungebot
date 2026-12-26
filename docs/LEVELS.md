@@ -6,8 +6,8 @@ These run inside the Worker, in the job that already runs every minute. Nothing 
 `0009_watch.sql` has to be applied first: `npm run db:migrate`, or the **Update database** action in `heykodex/devlounge-web`.
 
 ## 2. Discord
-- **Server Settings → Engagement:** choose a **System Messages Channel** and turn on the message for when someone joins. That is how LoungeBot sees who joined. A staff-only channel is best. Discord posts boosts in the same channel, so with `BOOST_CHANNEL_ID` LoungeBot posts its own thank-you where members can see it. If the channel has to be one that members see, `DELETE_JOIN_MESSAGES` removes each join message after reading it. That needs **Manage Messages** there.
-- LoungeBot needs **View Channel** and **Read Message History** in that channel, and in every channel that gives XP. This part doesn't need Message Content or Server Members Intent; the [server log](LOG.md) does.
+- **Server Settings → Engagement:** choose a **System Messages Channel** and turn on the message for when someone joins. That is how the DevLounge bot sees who joined. A staff-only channel is best. Discord posts boosts in the same channel, so with `BOOST_CHANNEL_ID` the DevLounge bot posts its own thank-you where members can see it. If the channel has to be one that members see, `DELETE_JOIN_MESSAGES` removes each join message after reading it. That needs **Manage Messages** there.
+- The DevLounge bot needs **View Channel** and **Read Message History** in that channel, and in every channel that gives XP. This part doesn't need Message Content or Server Members Intent; the [server log](LOG.md) does.
 - **Levels:** give it **Manage Roles**, and drag its role above every level role.
 - **Welcome:** **Send Messages** and **Embed Links** in the welcome channel.
 - **Raid protection:** **Manage Server** (to pause invites), **Moderate Members**, **Kick Members** and **Manage Messages**, and it has to be able to post in the alert channel.
@@ -26,8 +26,8 @@ These are in `vars` in `wrangler.jsonc`, because none of them is secret. A chang
 | `WELCOME_CHANNEL_ID` | Where people are welcomed |
 | `WELCOME_START_CHANNEL_ID` | The channel new people are pointed to |
 | `WELCOME_IMAGE_URL` | Optional. The picture in the welcome: `https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif` |
-| `SHOWCASE_CHANNEL_ID` | Optional. LoungeBot reacts with ✨ to every new message there. Needs **Add Reactions** |
-| `BOOST_CHANNEL_ID` | Optional. Where LoungeBot thanks people for boosting |
+| `SHOWCASE_CHANNEL_ID` | Optional. The DevLounge bot reacts with ✨ to every new message there. Needs **Add Reactions** |
+| `BOOST_CHANNEL_ID` | Optional. Where the DevLounge bot thanks people for boosting |
 | `BOOST_IMAGE_URL` | Optional. The picture in that message: `https://raw.githubusercontent.com/heykodex/loungebot/main/assets/boost.gif` |
 | `DELETE_JOIN_MESSAGES` | Optional. `on` to delete Discord’s own join messages after reading them |
 | `RAID_ALERT_CHANNEL_ID` | A staff channel for raid alerts. Raid protection is off without it |
@@ -40,8 +40,8 @@ The first run only notes where it starts. Older messages never give XP.
 `assets/levels` has a ready-made card for levels 0 to 100, a level-up card for each level that gives a role now, and the leaderboard banner and divider. Higher levels get text, and other levels that give a role use their normal card.
 
 ## Limits
-- LoungeBot looks up which channel is the System Messages Channel every 10 minutes. Someone who joins in between, right after you change it, isn't welcomed.
+- The DevLounge bot looks up which channel is the System Messages Channel every 10 minutes. Someone who joins in between, right after you change it, isn't welcomed.
 - Everything happens up to a minute late, so also use Discord's own protection in **Server Settings → Safety Setup**.
-- The free Cloudflare plan allows 50 requests a run. LoungeBot counts them and leaves the rest for the next minute. In a big raid it times out about 15 people a minute, but it pauses invites straight away.
+- The free Cloudflare plan allows 50 requests a run. The DevLounge bot counts them and leaves the rest for the next minute. In a big raid it times out about 15 people a minute, but it pauses invites straight away.
 - When many channels are busy, XP can come a few minutes later. After an outage, messages of the last hour still count.
-- Discord doesn't tell a Worker when someone leaves. LoungeBot looks up two members a minute instead, so someone who left can stay on the leaderboard for a while.
+- Discord doesn't tell a Worker when someone leaves. The DevLounge bot looks up two members a minute instead, so someone who left can stay on the leaderboard for a while.

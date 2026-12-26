@@ -14,7 +14,7 @@ const reasonText = reason => clip(escapeMd(reason), 1024);
 const when = ts => `<t:${ts}:F> (<t:${ts}:R>)`;
 export const stamp = ts => `${new Date(ts * 1000).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })} UTC`;
 
-const branding = config => ({ name: 'LoungeBot · DevLounge Moderation', icon_url: `${config.siteUrl}/assets/apple-touch-icon.png`, url: config.siteUrl });
+const branding = config => ({ name: 'DevLounge Moderation', icon_url: `${config.siteUrl}/assets/apple-touch-icon.png`, url: config.siteUrl });
 const DM_TITLE = { warn: 'You have received a warning in DevLounge', mute: 'You have been muted in DevLounge 🔥', ban: 'You have been banned from DevLounge' };
 
 function userFields(record, config) {

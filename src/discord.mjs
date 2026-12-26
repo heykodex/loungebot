@@ -54,7 +54,7 @@ export function createDiscord({ token, fetcher, sleep = ms => new Promise(r => s
 
 /** Turns a Discord failure into something a moderator can act on. */
 export function explainDiscord(error) {
-  if (error.code === 50013) return 'Discord refused: LoungeBot lacks permission, or its role sits below that member’s highest role.';
+  if (error.code === 50013) return 'Discord refused: the DevLounge bot lacks permission, or its role sits below that member’s highest role.';
   if (error.code === 10007 || error.code === 10013) return 'That user isn’t in the server.';
   if (error.status === 429) return 'Discord is rate limiting the bot. Try again in a moment.';
   return 'Discord couldn’t complete the action. Try again shortly.';
