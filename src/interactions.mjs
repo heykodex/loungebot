@@ -52,7 +52,7 @@ export async function handleInteraction(ctx, request, waitUntil) {
   })();
   waitUntil(work);
   if (command && PUBLIC_COMMANDS.has(interaction.data.name)) return json({ type: 5 });
-  // Everyone shares a giveaway or a raid alert, so their buttons answer privately instead of changing it.
-  const privately = command || modal || market || /^(gw:enter|raid):/.test(interaction.data.custom_id);
+  // Everyone shares a giveaway, a raid alert or the market rules, so their buttons answer privately instead of changing it.
+  const privately = command || modal || market || /^(gw:enter:|raid:|mr:(open|post)$)/.test(interaction.data.custom_id);
   return json(privately ? { type: 5, data: { flags: 64 } } : { type: 6 });
 }
