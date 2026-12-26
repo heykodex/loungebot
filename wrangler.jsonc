@@ -8,6 +8,8 @@
   // Public values. Secrets are added in the Cloudflare dashboard (or `npx wrangler secret put NAME`) and never committed.
   // SITE_URL is where the website lives; modlog links in DMs point there.
   "vars": { "SITE_URL": "https://devlounge.cc" },
+  // Branch builds (wrangler preview) need this block. It points at a placeholder, never at production.
+  "previews": { "vars": { "SITE_URL": "https://preview.devlounge.invalid" } },
   "keep_vars": true,
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }
