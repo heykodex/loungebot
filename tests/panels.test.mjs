@@ -1,0 +1,75 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { setup, USERS } from './harness.mjs';
+import { PANELS, WEBSITE, SCAMS } from '../src/panels.mjs';
+import { CATEGORIES } from '../src/tickets.mjs';
+
+const boot = async () => { const t = await setup(); t.env.STAFF_API_SECRET = 'secret'; t.env.PANEL_IMAGES_URL = 'https://example.com/a/'; return t; };
+const send = async (t, as, type, data, extra = {}) => {
+  const before = t.discord.replies.length, res = await (await t.signed({ ...t.interaction(as, data), type, ...extra })).json();
+  return { res, reply: t.discord.replies.length > before ? t.discord.replies.at(-1) : null };
+};
+const press = (t, custom_id, values, extra) => send(t, 'other', 3, { custom_id, values }, extra);
+const panel = async (t, message, permissions = '8') => {
+  const i = t.interaction('boss', { name: 'panel', options: [{ name: 'message', value: message }] });
+  i.member.permissions = permissions; i.channel_id = '555000000000000001';
+  await t.signed(i);
+  return t.discord.channel.at(-1);
+};
+const size = e => [e.title, e.description, e.footer?.text, ...(e.fields ?? []).flatMap(f => [f.name, f.value])].join('').length;
+
+test('/panel posts every message within Discord’s limits, for administrators only', async () => {
+  const t = await boot();
+  t.discord.places.push({ id: '555000000000000077', type: 0, name: '📜・rules' }, { id: '555000000000000078', type: 0, name: 'staff-rules' });
+  assert.equal(await panel(t, 'info', '0'), undefined);
+  for (const id of Object.keys(PANELS)) {
+    const post = await panel(t, id), [e] = post.embeds;
+    assert.match(e.image.url, /^https:\/\/example\.com\/a\/[a-z-]+\.gif$/);
+    assert.ok(size(e) < 6000 && e.fields.every(f => f.value.length <= 1024), id);
+    assert.deepEqual(post.allowed_mentions, { parse: [] });
+    assert.ok(post.components.every(r => r.components.length <= 5));
+  }
+  const info = JSON.stringify(await panel(t, 'info'));
+  assert.ok(info.includes('<#555000000000000077>') && !info.includes('0078') && info.includes('**#general**') && !/certified/i.test(info));
+});
+
+test('website parts and scams open privately, then change in place', async () => {
+  const t = await boot();
+  for (const [key, topics] of [['in', WEBSITE], ['sc', SCAMS]]) {
+    for (const id of Object.keys(topics)) {
+      const { res, reply } = await press(t, `${key}:open`, [id]);
+      assert.deepEqual(res, { type: 5, data: { flags: 64 } });
+      assert.equal(reply.embeds[0].title, topics[id].label);
+      assert.ok(reply.components[1].components.every(b => /^https:\/\/(appeal\.)?devlounge\.cc/.test(b.url)));
+    }
+    assert.deepEqual((await press(t, `${key}:next`, [Object.keys(topics)[1]])).res, { type: 6 });
+    assert.match(JSON.stringify((await press(t, `${key}:open`, ['constructor'])).reply), /is gone/);
+  }
+});
+
+test('a ticket: button, type, form, and the website opens it', async () => {
+  const t = await boot();
+  const { res, reply } = await press(t, 'tk:start');
+  assert.deepEqual(res, { type: 5, data: { flags: 64 } });
+  assert.deepEqual(reply.components[0].components[0].options.map(o => o.value), Object.keys(CATEGORIES));
+  for (const [id, c] of Object.entries(CATEGORIES)) for (const form of [await press(t, 'tk:pick', [id]), await press(t, `tk:new:${id}`)]) {
+    assert.equal(form.res.type, 9);
+    assert.equal(form.res.data.components.length, c.fields.length);
+    for (const { components: [f] } of form.res.data.components) assert.ok(f.label.length <= 45 && f.placeholder.length <= 100 && f.max_length <= 4000);
+  }
+  assert.equal((await press(t, 'tk:new:nope')).res.type, 4);
+
+  t.discord.web = () => Response.json({ ok: true, id: 'TK-ABCD2345', url: 'https://devlounge.cc/tickets/TK-ABCD2345' });
+  const form = { custom_id: 'tk:form:help', components: [['subject', 'My role'], ['details', 'It is **missing** since Monday'], ['proof', ' ']].map(([custom_id, value]) => ({ type: 1, components: [{ type: 4, custom_id, value }] })) };
+  const made = await send(t, 'other', 5, form, { message: { flags: 64 } });
+  assert.deepEqual(made.res, { type: 6 }, 'the private menu turns into the answer');
+  assert.equal(made.reply.components[0].components[0].url, 'https://devlounge.cc/tickets/TK-ABCD2345');
+  const call = t.discord.webCalls.at(-1);
+  assert.deepEqual(call.body, { action: 'create', userId: USERS.other[0], username: USERS.other[1], category: 'help', answers: { subject: 'My role', details: 'It is **missing** since Monday' } });
+  assert.deepEqual((await send(t, 'other', 5, form, { message: { flags: 0 } })).res, { type: 5, data: { flags: 64 } }, 'a shared message is left alone');
+
+  t.discord.web = () => Response.json({ ok: false, error: 'You already have 5 open tickets.' });
+  const no = (await send(t, 'other', 5, form)).reply;
+  assert.match(no.embeds[0].description, /5 open tickets/);
+  assert.match(no.embeds[0].fields[1].value, /since Monday/, 'what they typed isn’t lost');
+});

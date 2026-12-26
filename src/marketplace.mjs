@@ -14,15 +14,15 @@ async function sign(secret, text) {
   return hex(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(text)));
 }
 /** One signed request to the website. A site that's down or unconfigured is explained, never silently ignored. */
-async function web(ctx, body) {
-  if (!ctx.config.staffApiSecret) throw new UserError('The Marketplace isn’t connected to the website yet. Tell staff.');
+export async function web(ctx, body, path = '/internal/marketplace') {
+  if (!ctx.config.staffApiSecret) throw new UserError('This isn’t connected to the website yet. Tell staff.');
   const raw = JSON.stringify(body), ts = ctx.now();
   let res;
   try {
-    res = await ctx.fetch(`${ctx.config.siteUrl}/internal/marketplace`, { method: 'POST', body: raw, headers: { 'content-type': 'application/json', 'x-staff-timestamp': String(ts), 'x-staff-signature': await sign(ctx.config.staffApiSecret, `${ts}.${raw}`) } });
-  } catch { throw new UserError('The Marketplace website couldn’t be reached. Try again in a minute.'); }
+    res = await ctx.fetch(`${ctx.config.siteUrl}${path}`, { method: 'POST', body: raw, headers: { 'content-type': 'application/json', 'x-staff-timestamp': String(ts), 'x-staff-signature': await sign(ctx.config.staffApiSecret, `${ts}.${raw}`) } });
+  } catch { throw new UserError('The website couldn’t be reached. Try again in a minute.'); }
   const out = await res.json().catch(() => null);
-  if (!out) throw new UserError('The Marketplace website didn’t answer properly. Try again in a minute.');
+  if (!out) throw new UserError('The website didn’t answer properly. Try again in a minute.');
   if (!out.ok) throw new UserError(out.error ?? 'That didn’t work.');
   return out;
 }

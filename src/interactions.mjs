@@ -3,6 +3,7 @@ import { PUBLIC_COMMANDS, runCommand, runComponent } from './commands.mjs';
 import { notTheirs } from './levels.mjs';
 import { simple, COLORS } from './embeds.mjs';
 import { UserError } from './util.mjs';
+import { ticketModal, submitTicket } from './tickets.mjs';
 import { isMarket, reportModal, runMarketCommand, runMarketComponent, runMarketModal } from './marketplace.mjs';
 
 const fromHex = s => new Uint8Array((s.match(/../g) ?? []).map(b => parseInt(b, 16)));
@@ -38,21 +39,26 @@ export async function handleInteraction(ctx, request, waitUntil) {
   const market = isMarket(interaction);
   // The Report Post button opens a form straight away; the report is sent when the form is submitted.
   if (market && interaction.type === 3 && interaction.data.custom_id.startsWith('mk:report:')) return json(reportModal(interaction.data.custom_id.split(':')[2]));
-  if (modal && !market) return json({ error: 'unsupported' }, 400);
+  // Picking what a ticket is about opens its form.
+  const ticket = modal && interaction.data.custom_id.startsWith('tk:form:');
+  if (interaction.type === 3 && /^tk:(pick$|new:)/.test(interaction.data.custom_id)) return json(ticketModal(interaction.data.values?.[0] ?? interaction.data.custom_id.split(':')[2]));
+  if (modal && !market && !ticket) return json({ error: 'unsupported' }, 400);
 
   const work = (async () => {
     let reply;
     try {
-      reply = await (market ? (command ? runMarketCommand(ctx, interaction) : modal ? runMarketModal(ctx, interaction) : runMarketComponent(ctx, interaction)) : command ? runCommand(ctx, interaction) : runComponent(ctx, interaction));
+      reply = await (ticket ? submitTicket(ctx, interaction) : market ? (command ? runMarketCommand(ctx, interaction) : modal ? runMarketModal(ctx, interaction) : runMarketComponent(ctx, interaction)) : command ? runCommand(ctx, interaction) : runComponent(ctx, interaction));
     } catch (e) {
       if (!(e instanceof UserError)) console.error('interaction failed', e.stack ?? e.message);
-      reply = simple('That didn’t work', e instanceof UserError ? e.message : 'Something went wrong on our side. Check `/modlogs` before retrying.', COLORS.error);
+      reply = simple('That didn’t work', e instanceof UserError ? e.message : `Something went wrong on our side. ${ticket ? 'Try again in a minute.' : 'Check `/modlogs` before retrying.'}`, COLORS.error);
     }
     await ctx.discord.editReply(ctx.config.appId, interaction.token, reply).catch(e => console.error('reply failed', e.message));
   })();
   waitUntil(work);
   if (command && PUBLIC_COMMANDS.has(interaction.data.name)) return json({ type: 5 });
   // Everyone shares a giveaway, a raid alert or the market rules, so their buttons answer privately instead of changing it.
-  const privately = command || modal || market || /^(gw:enter:|raid:|mr:(open|post)$)/.test(interaction.data.custom_id);
+  // A ticket form that came from a private message answers in that same message.
+  if (ticket && Number(interaction.message?.flags) & 64) return json({ type: 6 });
+  const privately = command || modal || market || /^(gw:enter:|raid:|(mr|in|sc):open$|mr:post$|tk:start$)/.test(interaction.data.custom_id);
   return json(privately ? { type: 5, data: { flags: 64 } } : { type: 6 });
 }

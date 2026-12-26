@@ -1,0 +1,106 @@
+/** The server's fixed messages, posted with /panel: info, scam awareness, partners, tickets and the market rules. */
+import { UserError } from './util.mjs';
+import { simple, banner, COLORS } from './embeds.mjs';
+import { marketRulesPanel } from './market-rules.mjs';
+
+const list = (...lines) => lines.map(l => `- ${l}`).join('\n');
+const row = (...components) => ({ type: 1, components });
+const link = (ctx, label, path) => ({ type: 2, style: 5, label, url: path.startsWith('https:') ? path : `${ctx.config.siteUrl}${path}` });
+const menu = (id, placeholder, topics, chosen) => row({ type: 3, custom_id: id, placeholder, options: Object.entries(topics).map(([value, t]) => ({ value, label: t.label, description: t.hint, default: value === chosen })) });
+const press = (label, custom_id, style = 1) => ({ type: 2, style, label, custom_id });
+
+// --- Info --------------------------------------------------------------------------------------------------------
+export const WEBSITE = {
+  market: { label: 'Marketplace', hint: 'Hire developers, or get hired', text: 'Post what you need or what you offer, and browse listings from other developers. Staff check every listing before anyone sees it.', links: [['Browse listings', '/marketplace'], ['Post a listing', '/marketplace/new']] },
+  skills: { label: 'Skill roles', hint: 'Show what you’re good at', text: 'Send examples of your work and staff review them. Your role shows here and on your For Hire listings. There are three tiers: Starter, Evolving and Master.', links: [['Apply for a skill role', '/marketplace/skill']] },
+  tickets: { label: 'Tickets', hint: 'Talk to staff in private', text: 'Ask a question, report someone or apply to partner. You chat with staff on the website, and I message you when they reply.', links: [['Open a ticket', '/tickets']] },
+  scams: { label: 'Scam Awareness', hint: 'Spot scams, and what to do after one', text: 'The scams developers run into, how to spot them, videos, and what to do first if one got you.', links: [['Read the guide', '/scams']] },
+  appeals: { label: 'Appeals', hint: 'Warned, muted or banned?', text: 'If you think a warning, mute or ban was a mistake, tell the moderators why. You can follow your appeal and reply there.', links: [['Appeal', 'appeal']] },
+  account: { label: 'Your account', hint: 'Your history, connections and prizes', text: 'Sign in with Discord to see your own moderation history, your connections and the prizes you’ve won.', links: [['My history', '/history'], ['Connections', '/connections'], ['Inventory', '/inventory']] },
+};
+export function infoTopic(ctx, id) {
+  const t = Object.hasOwn(WEBSITE, id ?? '') && WEBSITE[id];
+  if (!t) throw new UserError('That part is gone. Pick another one.');
+  const appeal = `https://appeal.${new URL(ctx.config.siteUrl).hostname}`;
+  return { embeds: [{ title: t.label, description: t.text, color: COLORS.info }], components: [menu('in:next', 'Pick a part of the website', WEBSITE, id), row(...t.links.map(([label, path]) => link(ctx, label, path === 'appeal' ? appeal : path)))], allowed_mentions: { parse: [] } };
+}
+
+/** A channel by its plain name, whatever emoji or divider is around it. Falls back to the name as text. */
+const mention = (channels, name) => { const c = channels.find(x => [0, 5].includes(x.type) && x.name.toLowerCase().replace(/[^a-z-]/g, '').replace(/^-+|-+$/g, '') === name); return c ? `<#${c.id}>` : `**#${name}**`; };
+
+async function info(ctx) {
+  const channels = await ctx.discord.getChannels(ctx.config.guildId).catch(() => []);
+  return {
+    embeds: [{
+      title: 'Welcome to DevLounge', color: COLORS.info,
+      description: 'A community for Roblox developers: scripters, builders, modelers, UI designers, animators and everyone learning. Find people to build with, get hired, get feedback or just hang out.',
+      fields: [
+        { name: 'Getting started', value: `1. Read ${mention(channels, 'rules')}\n2. [Verify your account](${ctx.config.verifyUrl})\n3. Pick your roles in ${mention(channels, 'roles')}\n4. Say hi in ${mention(channels, 'general')}` },
+        { name: 'Our website', value: 'The marketplace, tickets, appeals and more are at [devlounge.cc](' + ctx.config.siteUrl + '). Pick a part below to see what it does. Only you will see the answer.' },
+      ],
+      ...banner(ctx, 'info'),
+    }],
+    components: [menu('in:open', 'Pick a part of the website', WEBSITE), row(press('Open a ticket', 'tk:start'), link(ctx, 'Open the website', '/'))],
+  };
+}
+
+// --- Scam awareness ----------------------------------------------------------------------------------------------
+export const SCAMS = {
+  task: { label: 'Fake test tasks', hint: '“Build this first, then I’ll hire you”', text: 'They ask for a “test” before hiring you, keep the work and never answer again.', tip: 'Keep tests tiny, or ask to be paid for them. Show your portfolio instead.' },
+  payment: { label: 'No payment, or a fake one', hint: 'Ghosting and edited receipts', text: 'They take the file and disappear, or send a picture of a payment that never happened.', tip: 'Agree on milestones, and look in your own account for the money. Send previews until you’re paid.' },
+  game: { label: '“Can you try my game?”', hint: 'A file that steals your accounts', text: 'A friend or stranger sends a download. Opening it steals your Discord and Roblox logins. If it came from a friend, their account may be stolen.', tip: 'Never run a program someone sends you. Real Roblox games open on roblox.com.' },
+  cookie: { label: 'Cookies, HAR files and code', hint: 'Tricks that hand over your login', text: 'They want a “HAR file” for a render, ask you to paste code in your browser, or tell you to install an extension. That can give them your account even with 2-step verification on.', tip: 'Never send those files or paste code you were sent.' },
+  login: { label: 'Fake logins and QR codes', hint: '“Verify here”', text: 'A page that looks like Roblox or Discord asks for your password, or a bot wants you to scan a QR code.', tip: 'Read the address before you type. Never scan a Discord QR code someone sent you, because it logs them in as you.' },
+  staff: { label: 'Pretending to be staff', hint: '“Your account is in trouble”', text: 'Someone says they’re from DevLounge, Roblox or Discord and that you need to act right now.', tip: 'Staff never ask for a password, code, cookie or payment. Check their roles in this server, not their name or picture.' },
+};
+export function scamTopic(ctx, id) {
+  const t = Object.hasOwn(SCAMS, id ?? '') && SCAMS[id];
+  if (!t) throw new UserError('That one is gone. Pick another one.');
+  return { embeds: [{ title: t.label, description: t.text, fields: [{ name: 'What to do', value: t.tip }], color: COLORS.error }], components: [menu('sc:next', 'Pick a scam', SCAMS, id), row(link(ctx, 'Read the full guide', '/scams'))], allowed_mentions: { parse: [] } };
+}
+const scams = ctx => ({
+  embeds: [{
+    title: 'Scam Awareness', color: COLORS.error, description: 'Scammers go after developers. Slow down, and check before you click, pay or send anything.',
+    fields: [
+      { name: 'Stop if someone', value: list('Rushes you, or wants to move to another app right away', 'Asks you to run a file, plugin, extension or piece of code', 'Wants a password, cookie, QR scan or login code', 'Offers far more than the job is worth') },
+      { name: 'Already happened?', value: 'Stop talking to them, take screenshots of everything, and press **Report a scam**. If you opened a file or gave away a login, read the guide first. It tells you what to do right now.' },
+      { name: 'Common scams', value: 'Pick one below to see how it works. Only you will see the answer.' },
+    ],
+    ...banner(ctx, 'scam-awareness'),
+  }],
+  components: [menu('sc:open', 'Pick a scam', SCAMS), row(link(ctx, 'Full guide and videos', '/scams'), press('Report a scam', 'tk:new:scam', 4))],
+});
+
+// --- Partners and tickets ----------------------------------------------------------------------------------------
+const partner = ctx => ({
+  embeds: [{
+    title: 'Partner with DevLounge', color: COLORS.info, description: 'We partner with active, well-run communities that our members would like too.',
+    fields: [
+      { name: 'What we look for', value: list('An active, friendly community', 'Clear rules, and a team that moderates', 'Follows Discord’s Terms of Service', 'Not made for spam, scams or advertising') },
+      { name: 'What you get', value: list('Your own partner post here', 'More people finding your server', 'Events and projects together') },
+      { name: 'As a partner', value: list('Post about DevLounge in your server too', 'Tell us if your invite, name or owner changes', 'Don’t advertise in our chats or DMs') },
+      { name: 'How to apply', value: 'Press the button and tell us about your server. Staff answer in a private ticket. Meeting the list doesn’t mean we’ll always say yes, and we can end a partnership if something goes wrong.' },
+    ],
+    ...banner(ctx, 'partner'),
+  }],
+  components: [row(press('Apply to partner', 'tk:new:partner'))],
+});
+const tickets = ctx => ({
+  embeds: [{
+    title: 'Need staff?', color: COLORS.info, description: 'Open a ticket and talk to staff in private.',
+    fields: [{ name: 'How it works', value: '1. Press **Open a ticket** and pick what it’s about\n2. Fill in the short form\n3. Chat with staff on our website. I message you here when they reply' }, { name: 'Warned, muted or banned?', value: `Appeals have [their own page](https://appeal.${new URL(ctx.config.siteUrl).hostname}).` }],
+    footer: { text: 'Staff never ask for your password, cookie or login code.' },
+    ...banner(ctx, 'tickets'),
+  }],
+  components: [row(press('Open a ticket', 'tk:start'), link(ctx, 'Your tickets', '/tickets'))],
+});
+
+export const PANELS = {
+  info: { name: 'Info', make: info }, scams: { name: 'Scam awareness', make: scams }, partner: { name: 'Partner info', make: partner },
+  tickets: { name: 'Tickets', make: tickets }, market: { name: 'Market rules', make: marketRulesPanel },
+};
+export async function postPanel(ctx, id, channel) {
+  if (!Object.hasOwn(PANELS, id ?? '')) throw new UserError('Pick which message to post.');
+  await ctx.discord.send(channel, { ...await PANELS[id].make(ctx), allowed_mentions: { parse: [] } });
+  return simple(`${PANELS[id].name} posted`, `Posted in <#${channel}>. You can delete the old one now.`, COLORS.ok);
+}

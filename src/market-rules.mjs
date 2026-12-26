@@ -3,7 +3,7 @@
  * The full rules are src/worker/market-rules.mjs in devlounge-web. Change the topics here together with them.
  */
 import { UserError } from './util.mjs';
-import { simple, COLORS } from './embeds.mjs';
+import { banner, COLORS } from './embeds.mjs';
 
 const list = (...lines) => lines.map(l => `- ${l}`).join('\n');
 
@@ -25,23 +25,19 @@ export const TOPICS = {
 const menu = (id, chosen) => ({ type: 1, components: [{ type: 3, custom_id: id, placeholder: 'Pick a topic', options: Object.entries(TOPICS).map(([value, t]) => ({ value, label: t.label, description: t.hint, default: value === chosen })) }] });
 const link = (ctx, label, path) => ({ type: 2, style: 5, label, url: `${ctx.config.siteUrl}/marketplace/${path}` });
 
-/** /marketrules: posts the message. */
-export async function marketRulesCommand(ctx, channel) {
-  await ctx.discord.send(channel, {
-    embeds: [{
-      title: 'Market Rules', color: COLORS.ok,
-      description: 'Hire Roblox developers, or get hired. Staff check every listing before anyone sees it.',
-      fields: [
-        { name: 'The rules in short', value: list('Be honest about what you offer, what it costs and what you own', 'No scams, stolen work, malware, harassment or sexual content', 'Never share a password, cookie or login code', 'DevLounge doesn’t handle payments and can’t guarantee a deal') },
-        { name: 'Want to know more?', value: 'Pick a topic below. Only you will see the answer. By posting or answering a listing, you agree to the full rules.' },
-      ],
-      ...(ctx.config.marketRulesImage && { image: { url: ctx.config.marketRulesImage } }),
-    }],
-    components: [menu('mr:open'), { type: 1, components: [{ type: 2, style: 1, label: 'Post a listing', custom_id: 'mr:post' }, link(ctx, 'Read the full rules', 'rules')] }],
-    allowed_mentions: { parse: [] },
-  });
-  return simple('Market rules posted', `Posted in <#${channel}>.`, COLORS.ok);
-}
+/** The message `/panel` posts. */
+export const marketRulesPanel = ctx => ({
+  embeds: [{
+    title: 'Market Rules', color: COLORS.ok,
+    description: 'Hire Roblox developers, or get hired. Staff check every listing before anyone sees it.',
+    fields: [
+      { name: 'The rules in short', value: list('Be honest about what you offer, what it costs and what you own', 'No scams, stolen work, malware, harassment or sexual content', 'Never share a password, cookie or login code', 'DevLounge doesn’t handle payments and can’t guarantee a deal') },
+      { name: 'Want to know more?', value: 'Pick a topic below. Only you will see the answer. By posting or answering a listing, you agree to the full rules.' },
+    ],
+    ...banner(ctx, 'market-rules'),
+  }],
+  components: [menu('mr:open'), { type: 1, components: [{ type: 2, style: 1, label: 'Post a listing', custom_id: 'mr:post' }, link(ctx, 'Read the full rules', 'rules')] }],
+});
 
 /** The Post a listing button: which kind, then straight to that form on the website. */
 export const marketPost = ctx => ({
