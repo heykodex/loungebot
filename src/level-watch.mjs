@@ -58,9 +58,9 @@ export async function giveLevelRoles({ ctx, settings, names, room, each, warn })
   });
 }
 
-/** Closed DMs are fine: they still have the role. */
+/** Closed DMs are fine: they still have the role. The avatar is the small author icon, because a thumbnail is taller than one line and leaves a gap. */
 export const congratulate = (ctx, user, level, role, picture = levelUpCard(ctx.config, level)) => ctx.discord.dm(user.id, {
-  embeds: [{ ...(picture ? { image: { url: picture } } : { title: `Level ${level}` }), description: `🎉 You reached **level ${level}** in DevLounge${role ? ` and got the **${role}** role` : ''}!`, color: 0x0a9bff, thumbnail: { url: avatarUrl(user) } }],
+  embeds: [{ ...(picture ? { image: { url: picture } } : { title: `Level ${level}` }), description: `🎉 You reached **level ${level}** in DevLounge${role ? ` and got the **${role}** role` : ''}!`, color: 0x0a9bff, author: { name: 'Level up!', icon_url: avatarUrl(user) } }],
   allowed_mentions: { parse: [] },
 }).catch(e => { if (e.code !== 50007) console.error('level message', e.message); });
 
