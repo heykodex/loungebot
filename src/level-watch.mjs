@@ -53,7 +53,7 @@ export async function giveLevelRoles({ ctx, settings, names, room, each, warn })
       await db.exec('UPDATE member_levels SET checked_at=? WHERE discord_id=?', [ctx.now(), id]);
       if (e.code !== 50013 && e.code !== 10011) return;
       refused = true;
-      await warn('roles', `LoungeBot couldn’t change a level role. ${e.code === 50013 ? 'It needs **Manage Roles**, and its role has to be above every level role.' : 'One of the roles in LEVEL_ROLES was deleted.'} It keeps trying, and nobody loses XP.`);
+      await warn('roles', `The DevLounge bot couldn’t change a level role. ${e.code === 50013 ? 'It needs **Manage Roles**, and its role has to be above every level role.' : 'One of the roles in LEVEL_ROLES was deleted.'} It keeps trying, and nobody loses XP.`);
     }
   });
 }

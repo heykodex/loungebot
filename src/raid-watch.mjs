@@ -32,7 +32,7 @@ export function createRaidWatch({ ctx, settings, state, room, warn }) {
   async function problem(e, doing, needs) {
     if (e.code === 10007) return; // they left
     console.error('raid', doing, e.message);
-    if (e.code === 50013 || e.code === 50001) await warn(`raid:${needs}`, `LoungeBot isn’t allowed to ${doing}. It needs **${needs}**, and its role has to be above theirs.`);
+    if (e.code === 50013 || e.code === 50001) await warn(`raid:${needs}`, `The DevLounge bot isn’t allowed to ${doing}. It needs **${needs}**, and its role has to be above theirs.`);
   }
   const active = () => db.one("SELECT * FROM raids WHERE status='active'");
   /** Written down first, all at once. `act` then times them out as fast as it is allowed to. */

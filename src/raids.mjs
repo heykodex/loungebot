@@ -25,7 +25,7 @@ async function turnOn(ctx, actor) {
   if (!fresh) return simple('Raid mode is already on', raid ? `It ends <t:${raid.ends_at}:R>.` : 'Try again in a moment.');
   // Done here too, so it doesn't have to wait for the next check.
   const paused = await ctx.discord.pauseInvites(ctx.config.guildId, raid.ends_at).then(() => true, e => (console.error('pause invites', e.message), false));
-  return simple('🚨 Raid mode is on', `${paused ? 'Invites are paused.' : '⚠️ I couldn’t pause invites. LoungeBot needs **Manage Server** for that, so pause them yourself in Server Settings → Invites.'}\nNew people can’t talk for up to an hour, from the next check within a minute. The details are in the staff alert.\nIt ends <t:${raid.ends_at}:R>, or with \`/raid off\`.`, paused ? COLORS.ok : COLORS.warn);
+  return simple('🚨 Raid mode is on', `${paused ? 'Invites are paused.' : '⚠️ I couldn’t pause invites. The DevLounge bot needs **Manage Server** for that, so pause them yourself in Server Settings → Invites.'}\nNew people can’t talk for up to an hour, from the next check within a minute. The details are in the staff alert.\nIt ends <t:${raid.ends_at}:R>, or with \`/raid off\`.`, paused ? COLORS.ok : COLORS.warn);
 }
 
 async function undo(ctx, actor, id) {

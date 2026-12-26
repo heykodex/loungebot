@@ -1,5 +1,5 @@
 /**
- * What happened on the website and in Clover's commands, for the server log. Every part already writes its own history, so
+ * What happened on the website and in the DevLounge bot's commands, for the server log. Every part already writes its own history, so
  * this only reads what is new since last time. It never includes what people wrote in a ticket or an appeal, and reports
  * about staff aren't logged at all: the log may be open to the person they are about.
  */
@@ -45,7 +45,7 @@ const SOURCES = {
   }],
   staff: ['staff_audit_logs', 'SELECT a.* FROM staff_audit_logs a', r => {
     const [area, did] = r.action.split('.');
-    if (area === 'mod' || !did) return null; // moderation from the dashboard is logged by Clover itself
+    if (area === 'mod' || !did) return null; // moderation from the dashboard is logged by the DevLounge bot itself
     const n = json(r.new), name = n.name ?? n.title ?? n.question;
     return { title: `Staff portal: ${area === 'qotd' ? 'QOTD' : area} ${did.replace(/[-_]/g, ' ')}`, tone: /deny|unpublish/.test(did) ? 'bad' : 'change', text: name ? bold(name) : '', by: who(r.actor_id), id: `${r.target_type} ${r.target_id}` };
   }],

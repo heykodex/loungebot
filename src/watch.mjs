@@ -56,7 +56,7 @@ export async function watch(ctx, { settings, problems }) {
   const raids = settings.alertChannel && createRaidWatch({ ctx, settings, state: state.raids, room, warn });
 
   try {
-    if (problems.length) await warn('settings', `Some of LoungeBot’s settings need fixing:\n- ${problems.join('\n- ')}`);
+    if (problems.length) await warn('settings', `Some of the DevLounge bot’s settings need fixing:\n- ${problems.join('\n- ')}`);
     await lookAtServer();
     const news = await readNews();
     if (news) {
@@ -97,7 +97,7 @@ export async function watch(ctx, { settings, problems }) {
     const g = await discord.getGuild(config.guildId), wanted = new Set(settings.levelRoles.map(r => r.role));
     const quiet = !!((g.system_channel_flags ?? 0) & 1);
     state.server = { at: now, joins: quiet ? null : g.system_channel_id ?? null, roles: Object.fromEntries((g.roles ?? []).filter(r => wanted.has(r.id)).map(r => [r.id, r.name])) };
-    if (!state.server.joins && needsJoins) await warn('joins', 'LoungeBot can’t see who joins, so it can’t welcome people or notice raids. In Server Settings → Engagement, choose a **System Messages Channel** (a staff-only one is fine) and turn on the message for when someone joins.');
+    if (!state.server.joins && needsJoins) await warn('joins', 'The DevLounge bot can’t see who joins, so it can’t welcome people or notice raids. In Server Settings → Engagement, choose a **System Messages Channel** (a staff-only one is fine) and turn on the message for when someone joins.');
   }
 
   /** Everything new since the last run, or null the first time. */
@@ -109,7 +109,7 @@ export async function watch(ctx, { settings, problems }) {
     const places = [...channels, ...active.threads], parents = new Map(places.map(c => [c.id, c.parent_id]));
     const from = id => { const at = state.behind[id]; return at && newer(at, since) ? at : at ? floor : since; };
     const joinsIn = state.server?.joins;
-    if (joinsIn && !parents.has(joinsIn)) await warn('see', `LoungeBot can’t see <#${joinsIn}>, where Discord says who joined. Give it **View Channel** and **Read Message History** there.`);
+    if (joinsIn && !parents.has(joinsIn)) await warn('see', `The DevLounge bot can’t see <#${joinsIn}>, where Discord says who joined. Give it **View Channel** and **Read Message History** there.`);
     const wanted = id => id === joinsIn || id === settings.showcaseChannel || settings.levels || settings.alertChannel;
     const behind = {}, messages = [], joins = [], showcase = [], boosts = new Map();
     const busy = places.filter(c => READABLE.has(c.type) && wanted(c.id) && c.last_message_id && newer(c.last_message_id, from(c.id)))
@@ -163,7 +163,7 @@ export async function watch(ctx, { settings, problems }) {
         if (e.status === 429 || e.status >= 500 || !e.status) return; // Discord had a problem: try again next time
         if (e.code === 50013 || e.code === 50001) {
           state.stars = [];
-          await warn('showcase', `LoungeBot can’t react in <#${settings.showcaseChannel}>. It needs **View Channel**, **Read Message History** and **Add Reactions** there.`);
+          await warn('showcase', `The DevLounge bot can’t react in <#${settings.showcaseChannel}>. It needs **View Channel**, **Read Message History** and **Add Reactions** there.`);
           return;
         }
       }
@@ -180,7 +180,7 @@ export async function watch(ctx, { settings, problems }) {
     try { await discord.deleteMessages(channel, ids); } catch (e) {
       if (e.status !== 404) {
         console.error('join messages', e.message);
-        if (e.status === 403) await warn('delete joins', `LoungeBot can’t delete the join messages in <#${channel}>. It needs **Manage Messages** there.`);
+        if (e.status === 403) await warn('delete joins', `The DevLounge bot can’t delete the join messages in <#${channel}>. It needs **Manage Messages** there.`);
         return;
       }
     }
@@ -216,7 +216,7 @@ export async function watch(ctx, { settings, problems }) {
       });
     } catch (e) {
       console.error(key, e.message);
-      if (e.status === 403 || e.status === 404) await warn(key, `LoungeBot can’t post in <#${channel}>, so ${otherwise}. It needs **View Channel**, **Send Messages** and **Embed Links** there.`);
+      if (e.status === 403 || e.status === 404) await warn(key, `The DevLounge bot can’t post in <#${channel}>, so ${otherwise}. It needs **View Channel**, **Send Messages** and **Embed Links** there.`);
     }
   }
 }

@@ -89,7 +89,7 @@ export const COMMANDS = [
   ] },
   { name: 'rank', description: 'See your level, or someone else’s', options: [opt(USER, 'user', 'Member')] },
   { name: 'leaderboard', description: 'See the most active members' },
-  { name: 'staff', description: 'Manage LoungeBot staff ranks and teams', options: [
+  { name: 'staff', description: 'Manage staff ranks and teams', options: [
     { type: SUB, name: 'set', description: 'Give a role or user a rank, or add them to a team', options: [rankOption, opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
     { type: SUB, name: 'remove', description: 'Remove a role or user from staff', options: [opt(ROLE, 'role', 'Role'), opt(USER, 'user', 'User')] },
     { type: SUB, name: 'list', description: 'Show everyone on staff' },

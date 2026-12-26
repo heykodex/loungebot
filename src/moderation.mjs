@@ -26,8 +26,8 @@ async function notify(ctx, record, kind, payload) {
 /** Staff may only act on people ranked below them. */
 async function checkTarget(ctx, actor, target) {
   if (target.id === actor.id) throw new UserError('You can’t moderate yourself.');
-  if (target.id === ctx.config.appId) throw new UserError('LoungeBot can’t moderate itself.');
-  if (target.bot) throw new UserError('Bots can’t be moderated through LoungeBot.');
+  if (target.id === ctx.config.appId) throw new UserError('The DevLounge bot can’t moderate itself.');
+  if (target.bot) throw new UserError('Bots can’t be moderated through the DevLounge bot.');
   const member = await ctx.discord.getMember(ctx.config.guildId, target.id);
   const guild = await ctx.discord.getGuild(ctx.config.guildId);
   if (guild.owner_id === target.id) throw new UserError('The server owner can’t be moderated.');
@@ -223,7 +223,7 @@ export async function expireDue(ctx, { targetId = null } = {}) {
       if (record.action === 'ban') await ctx.discord.unban(record.guild_id, record.target_discord_id, 'Temporary ban expired');
     } catch (e) {
       await ctx.db.exec('UPDATE moderation_records SET expiry_attempts=expiry_attempts+1 WHERE id=?', [record.id]);
-      if (record.expiry_attempts === 0) await ctx.staffLog(`⚠️ Couldn’t lift an expired ban: ${modlogUrl(ctx.config, record.id)}. LoungeBot will keep retrying.`);
+      if (record.expiry_attempts === 0) await ctx.staffLog(`⚠️ Couldn’t lift an expired ban: ${modlogUrl(ctx.config, record.id)}. The DevLounge bot will keep retrying.`);
       continue;
     }
     await ctx.db.batch([

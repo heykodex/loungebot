@@ -1,4 +1,4 @@
-# LoungeBot
+# DevLounge bot
 
 The website that shows modlogs, handles Discord sign-in and runs the staff portal lives in [`heykodex/devlounge-web`](https://github.com/heykodex/devlounge-web). The two share one database.
 
@@ -10,7 +10,7 @@ The website that shows modlogs, handles Discord sign-in and runs the staff porta
 - Mutes and bans expire on their own; a job runs every minute and retries failed unbans.
 - `/giveaway start|end|reroll|cancel`, for Head Staff, Management and the Event Team. Members press **Enter**, and the same job draws the winners.
 - `/rank` and `/leaderboard`, for everyone. XP, welcome messages and raid protection come from the same every-minute job; see [docs/LEVELS.md](docs/LEVELS.md) to turn them on.
-- `/raid on|off`, for staff. LoungeBot also notices raids by itself, within a minute; see [How raid mode behaves](#how-raid-mode-behaves).
+- `/raid on|off`, for staff. The DevLounge bot also notices raids by itself, within a minute; see [How raid mode behaves](#how-raid-mode-behaves).
 - `/panel`, for administrators: posts one of the server's fixed messages (info, scam awareness, partner info, tickets or the market rules). Tickets are opened with a form in Discord and answered on the website, through its signed `/internal/tickets` API. `STAFF_API_SECRET` must match the website's.
 - The server log: joins, leaves, voice, roles, edited and deleted messages, tickets, listings and more in one private channel. See [docs/LOG.md](docs/LOG.md).
 - Permissions are by rank and checked on every command and every button press.
@@ -29,16 +29,16 @@ See [docs/SETUP.md](docs/SETUP.md) to deploy it from this repository, step by st
 - **One entry per person:** linked alt accounts count as one, on entry and again at the draw. The host can't enter. With `host`, someone else is the host, and staff who enter can't end that giveaway early or reroll it.
 - **The end:** the winners are drawn when the time is up, without a command.
 - **The draw** uses the platform's secure random numbers and skips anyone who left or no longer has the required role. If Discord is down, it waits and tries again.
-- **Another server:** with `server`, people have to join that server before they can enter, and still be in it at the draw. LoungeBot has to be in it too, without any permissions. Its commands don't work there.
+- **Another server:** with `server`, people have to join that server before they can enter, and still be in it at the draw. The DevLounge bot has to be in it too, without any permissions. Its commands don't work there.
 - **Entries** are deleted 30 days after a giveaway ends. The giveaway and its winners stay.
 - The bot doesn't hand out prizes.
 
 ## How levels behave
 
-- **XP:** 15 to 25 for a message, at most once a minute. Only the amount is stored, never what someone wrote; LoungeBot doesn't ask Discord for message content.
+- **XP:** 15 to 25 for a message, at most once a minute. Only the amount is stored, never what someone wrote; the DevLounge bot doesn't ask Discord for message content.
 - **Level roles** are set in `LEVEL_ROLES`. Members have one at a time. Every new level is announced in a DM, together with the role if there is one.
 - **The leaderboard** shows ten people a page. Only the person who opened it can turn the pages.
-- **Leaving** hides someone from the leaderboard, once LoungeBot notices. Coming back restores their level; after 90 days it is deleted.
+- **Leaving** hides someone from the leaderboard, once the DevLounge bot notices. Coming back restores their level; after 90 days it is deleted.
 
 ## How raid mode behaves
 
