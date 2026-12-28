@@ -14,6 +14,7 @@ async function run(t, as, data, { permissions } = {}) {
 
 test('/verifymessage posts the embed and a link button, for administrators only', async () => {
   const t = await setup();
+  t.env.PANEL_IMAGES_URL = 'https://example.com/a';
   const denied = await run(t, 'mod', { name: 'verifymessage', options: [] }, { permissions: '0' });
   assert.match(JSON.stringify(denied), /Only administrators/);
   assert.equal(t.discord.channel.length, 0);
@@ -22,10 +23,13 @@ test('/verifymessage posts the embed and a link button, for administrators only'
   assert.match(JSON.stringify(ok), /555000000000000009/);
   const post = t.discord.channel.at(-1);
   assert.match(post.embeds[0].title, /Verify your account/);
+  assert.equal(post.embeds[0].image.url, 'https://example.com/a/verify.gif');
+  assert.match(JSON.stringify(post.embeds[0]), /IP address.*devlounge\.cc\/privacy\)/, 'says what is collected');
   const button = post.components[0].components[0];
   assert.equal(button.style, 5);
   assert.equal(button.url, 'https://verify.devlounge.cc');
-  assert.match(button.label, /Start verification/);
+  assert.equal(button.label, 'Verify');
+  assert.equal(post.components[0].components[1].custom_id, 'tk:start');
   assert.deepEqual(post.allowed_mentions, { parse: [] });
 });
 

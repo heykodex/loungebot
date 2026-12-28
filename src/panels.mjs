@@ -1,4 +1,4 @@
-/** The server's fixed messages, posted with /panel: info, scam awareness, partners, tickets and the market rules. */
+/** The server's fixed messages: info, scam awareness, partners, tickets and the market rules (/panel), and verification (/verifymessage). */
 import { UserError } from './util.mjs';
 import { simple, banner, COLORS } from './embeds.mjs';
 import { marketRulesPanel } from './market-rules.mjs';
@@ -95,6 +95,20 @@ const tickets = ctx => ({
     ...banner(ctx, 'tickets'),
   }],
   components: [row(press('Open a ticket', 'tk:start'), link(ctx, 'Your tickets', '/tickets'))],
+});
+
+/** Posted with /verifymessage. */
+export const verifyPanel = ctx => ({
+  embeds: [{
+    title: 'Verify your account', color: COLORS.info, description: 'Show us you’re a real person, so DevLounge stays safe for everyone.',
+    fields: [
+      { name: 'How it works', value: '1. Press **Verify**\n2. Log in with Discord\n3. That’s it, you’re done' },
+      { name: 'What we see', value: `Your Discord ID, username, avatar and IP address, so we can spot alt accounts. We never see your password. [Privacy Policy](${ctx.config.siteUrl}/privacy)` },
+    ],
+    footer: { text: 'Staff never ask for your password, cookie or login code.' },
+    ...banner(ctx, 'verify'),
+  }],
+  components: [row(link(ctx, 'Verify', ctx.config.verifyUrl), press('Get help', 'tk:start', 2))],
 });
 
 export const PANELS = {

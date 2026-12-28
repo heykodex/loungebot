@@ -7,7 +7,7 @@ import { giveawayCommand, giveawayButton } from './giveaways.mjs';
 import { rankCommand, leaderboardCommand, turnPage } from './levels.mjs';
 import { raidCommand, raidButton } from './raids.mjs';
 import { marketPost, marketTopic } from './market-rules.mjs';
-import { PANELS, postPanel, infoTopic, scamTopic } from './panels.mjs';
+import { PANELS, postPanel, verifyPanel, infoTopic, scamTopic } from './panels.mjs';
 import { ticketPicker } from './tickets.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
@@ -191,24 +191,8 @@ async function staffCommand(ctx, actor, interaction) {
 async function verifyMessage(ctx, interaction, o) {
   if (!isAdministrator(interaction.member)) throw new UserError('Only administrators can post the verification message.');
   const channel = o.channel ?? interaction.channel_id;
-  const url = ctx.config.verifyUrl;
-  await ctx.discord.send(channel, {
-    allowed_mentions: { parse: [] },
-    embeds: [{
-      author: { name: 'DevLounge', icon_url: `${ctx.config.siteUrl}/assets/apple-touch-icon.png`, url: ctx.config.siteUrl },
-      title: '✅ Verify your account',
-      description: 'Confirm you’re a real member of the DevLounge community. It takes less than a minute.',
-      color: COLORS.info,
-      fields: [
-        { name: 'How it works', value: '1. Press **Start verification**\n2. Log in with Discord\n3. Land on your **Connections** page', inline: false },
-        { name: 'What we collect', value: 'Your Discord ID, username and avatar, and the network address you sign in from, to spot duplicate accounts. [Privacy Policy](' + ctx.config.siteUrl + '/privacy.html)', inline: false },
-        { name: 'Coming soon', value: 'Linking your Roblox account is still being built and isn’t available yet.', inline: false },
-      ],
-      footer: { text: 'DevLounge | Verification' },
-    }],
-    components: [{ type: 1, components: [{ type: 2, style: 5, label: 'Start verification', url }] }],
-  });
-  return simple('✅ Verification message posted', `Posted in <#${channel}>.`, COLORS.ok);
+  await ctx.discord.send(channel, { ...verifyPanel(ctx), allowed_mentions: { parse: [] } });
+  return simple('Verification message posted', `Posted in <#${channel}>. You can delete the old one now.`, COLORS.ok);
 }
 
 async function viewAlts(ctx, actor, interaction, o) {
