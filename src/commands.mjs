@@ -62,7 +62,7 @@ export const COMMANDS = [
   { name: 'panel', description: 'Post one of the server’s fixed messages (administrators)', default_member_permissions: '8',
     options: [opt(STRING, 'message', 'Which message', true, { choices: Object.entries(PANELS).map(([value, p]) => ({ name: p.name, value })) }), opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] })] },
   { name: 'view', description: 'View staff-only information', options: [
-    { type: SUB, name: 'alts', description: 'See the alt accounts linked to a member', options: [opt(USER, 'user', 'Member', true)] },
+    { type: SUB, name: 'alts', description: 'See a member’s alt accounts and linked Roblox account', options: [opt(USER, 'user', 'Member', true)] },
   ] },
   { name: 'giveaway', description: 'Run a giveaway (Head Staff and the Event Team)', options: [
     { type: SUB, name: 'start', description: 'Post a giveaway', options: [
@@ -203,6 +203,13 @@ async function viewAlts(ctx, actor, interaction, o) {
   const lines = mine
     ? [`<@${id}> is an **alt** of <@${mine.main_discord_id}> (linked <t:${mine.detected_at}:R>).`]
     : alts.length ? alts.map(a => `<@${a.alt_discord_id}> (\`${a.alt_discord_id}\`) · linked <t:${a.detected_at}:R>`) : ['No linked alt accounts.'];
+  // Moderators also see the Roblox account and whether the website is holding this one. The Event Team only sees the links.
+  if (actor.rank >= 1) {
+    const check = await ctx.db.one("SELECT status FROM verify_checks WHERE discord_id=? AND status='held'", [id]);
+    const roblox = await ctx.db.one('SELECT roblox_id, username FROM roblox_links WHERE discord_id=? AND current=1', [id]);
+    if (check) lines.push(`Waiting for a decision in the [staff portal](${ctx.config.staffUrl}/mod/verification).`);
+    lines.push(roblox ? `Roblox: [${escapeMd(roblox.username ?? roblox.roblox_id)}](https://www.roblox.com/users/${roblox.roblox_id}/profile)` : 'Roblox: not linked on the website.');
+  }
   return { ...simple(`Alt accounts · ${escapeMd(interaction.data.resolved?.users?.[id]?.username ?? id)}`, clip(lines.join('\n'), 4000), alts.length || mine ? COLORS.warn : COLORS.ok), allowed_mentions: { parse: [] } };
 }
 

@@ -26,6 +26,7 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
     const config = {
       siteUrl: env.SITE_URL.replace(/\/$/, ''), appId: env.DISCORD_APP_ID, publicKey: env.DISCORD_PUBLIC_KEY, guildId: env.DISCORD_GUILD_ID,
       logChannelId: env.STAFF_LOG_CHANNEL_ID || null, staffApiSecret: env.STAFF_API_SECRET || null,
+      staffUrl: env.STAFF_URL?.replace(/\/$/, '') || `https://staff.${new URL(env.SITE_URL).hostname}`,
       verifyUrl: env.VERIFY_URL ?? `https://verify.${new URL(env.SITE_URL).hostname}`,
       panelImages: /^https:\/\/\S+$/.test(env.PANEL_IMAGES_URL ?? '') ? env.PANEL_IMAGES_URL.replace(/\/$/, '') : null,
       eventTeamRoleIds: String(env.EVENT_TEAM_ROLE_IDS ?? '').split(',').map(s => s.trim()).filter(Boolean),

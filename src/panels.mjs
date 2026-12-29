@@ -102,8 +102,8 @@ export const verifyPanel = ctx => ({
   embeds: [{
     title: 'Verify your account', color: COLORS.info, description: 'Show us you’re a real person, so DevLounge stays safe for everyone.',
     fields: [
-      { name: 'How it works', value: '1. Press **Verify**\n2. Log in with Discord\n3. That’s it, you’re done' },
-      { name: 'What we see', value: `Your Discord ID, username, avatar and IP address, so we can spot alt accounts. We never see your password. [Privacy Policy](${ctx.config.siteUrl}/privacy)` },
+      { name: 'How it works', value: '1. Press **Verify**\n2. Log in with Discord\n3. Follow the steps on the page' },
+      { name: 'What we see', value: `Your Discord ID, username and avatar, the Roblox account you linked with Bloxlink, and your IP address and browser, so we can spot alt accounts. We never see your password. [Privacy Policy](${ctx.config.siteUrl}/privacy)` },
     ],
     footer: { text: 'Staff never ask for your password, cookie or login code.' },
     ...banner(ctx, 'verify'),

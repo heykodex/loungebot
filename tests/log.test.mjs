@@ -266,10 +266,12 @@ test('website events and the DevLounge bot’s own actions, without reports abou
   await t.query("INSERT INTO marketplace_posts VALUES ('MK-1','Need a scripter','LFD',?,'troll')", [USERS.troll[0]]);
   await t.query("INSERT INTO marketplace_audit_logs (ref,actor_type,actor_id,actor_name,action,at) VALUES ('MK-1','staff',?,'mira','post.approved',1),('MK-1','user',?,'other','post.reported',2)", [USERS.mod[0], USERS.other[0]]);
   await t.command('mod', 'warn', { user: 'troll', reason: 'being rude' }, { files: [PNG] });
+  await t.query("INSERT INTO admin_logs (kind,discord_id,other_discord_id,detail,created_at) VALUES ('ip-saved',?1,NULL,'x',1),('alt-detected',?1,?2,'Same network',2)", [USERS.troll[0], USERS.other[0]]);
   await t.cron(); await t.cron();
   const titles = got.map(e => e.title);
-  assert.deepEqual([...titles].sort(), ['Listing approved', 'Listing reported', 'Member warned', 'Ticket closed', 'Ticket taken']);
-  assert.doesNotMatch(JSON.stringify(got), /private subject|TK-2/);
+  assert.deepEqual([...titles].sort(), ['Account held at verification', 'Listing approved', 'Listing reported', 'Member warned', 'Ticket closed', 'Ticket taken']);
+  assert.doesNotMatch(JSON.stringify(got), /private subject|TK-2|Same network/);
+  assert.ok(!got.find(e => /verification/.test(e.title)).text.includes(USERS.other[0]), 'who it matched stays private');
   assert.equal(got.find(e => e.title === 'Listing reported').by, undefined, 'who reported it stays private');
   assert.match(got.find(e => e.title === 'Listing approved').text, /marketplace\/p\/MK-1/);
   const warn = got.find(e => e.title === 'Member warned'); assert.equal(warn.reason, 'being rude'); assert.match(warn.text, /modlogs/);
