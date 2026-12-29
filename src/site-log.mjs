@@ -43,6 +43,9 @@ const SOURCES = {
     if (b) return { title: b[0], tone: b[1], text: [r.prize && bold(r.prize), r.channel_id && `**In:** <#${r.channel_id}>`, r.action.startsWith('staff.') && `<@${who(r.subject_id) ?? 0}>`].filter(Boolean).join('\n'), by: who(r.actor_id) };
     return null;
   }],
+  // Never who it matched or why: that is for moderators, in the staff portal.
+  verify: ['admin_logs', `SELECT a.id, a.kind, a.discord_id uid, a.created_at at, u.username uname FROM admin_logs a LEFT JOIN users u ON u.discord_id=a.discord_id`, r => (
+    /^(alt-detected|verify-held)$/.test(r.kind) ? { title: 'Account held at verification', tone: 'warn', user: { id: r.uid, name: r.uname }, text: `<@${r.uid}> is waiting for a moderator to check them.` } : null)],
   staff: ['staff_audit_logs', 'SELECT a.* FROM staff_audit_logs a', r => {
     const [area, did] = r.action.split('.');
     if (area === 'mod' || !did) return null; // moderation from the dashboard is logged by the DevLounge bot itself
