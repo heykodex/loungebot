@@ -4,14 +4,14 @@ import { setup, USERS } from './harness.mjs';
 import { PANELS, WEBSITE, SCAMS } from '../src/panels.mjs';
 import { CATEGORIES } from '../src/tickets.mjs';
 
-const boot = async () => { const t = await setup(); t.env.STAFF_API_SECRET = 'secret'; t.env.PANEL_IMAGES_URL = 'https://example.com/a/'; return t; };
+const boot = async () => { const t = await setup(); t.env.STAFF_API_SECRET = 'secret'; t.env.PANEL_IMAGES_URL = 'https://example.com/a/'; t.discord.invites.set('studio', { guild: { id: '910000000000000009', name: 'Ceazy' }, expires_at: null }); return t; };
 const send = async (t, as, type, data, extra = {}) => {
   const before = t.discord.replies.length, res = await (await t.signed({ ...t.interaction(as, data), type, ...extra })).json();
   return { res, reply: t.discord.replies.length > before ? t.discord.replies.at(-1) : null };
 };
 const press = (t, custom_id, values, extra) => send(t, 'other', 3, { custom_id, values }, extra);
-const panel = async (t, message, permissions = '8') => {
-  const i = t.interaction('boss', { name: 'panel', options: [{ name: 'message', value: message }] });
+const panel = async (t, message, permissions = '8', invite = 'https://discord.gg/studio') => {
+  const i = t.interaction('boss', { name: 'panel', options: [{ name: 'message', value: message }, ...(invite ? [{ name: 'invite', value: invite }] : [])] });
   i.member.permissions = permissions; i.channel_id = '555000000000000001';
   await t.signed(i);
   return t.discord.channel.at(-1);
@@ -31,6 +31,23 @@ test('/panel posts every message within Discord’s limits, for administrators o
   }
   const info = JSON.stringify(await panel(t, 'info'));
   assert.ok(info.includes('<#555000000000000077>') && !info.includes('0078') && info.includes('**#general**') && !/certified/i.test(info));
+});
+
+test('the Ceazy button answers with our invite, and it only posts with one that keeps working', async () => {
+  const t = await boot(), post = await panel(t, 'ceazy', '8', '<https://discord.com/invite/studio?event=1>');
+  assert.deepEqual(post.components, [{ type: 1, components: [{ type: 2, style: 1, label: 'Join Ceazy', custom_id: 'cz:join:studio' }] }]);
+  const { res, reply } = await press(t, post.components[0].components[0].custom_id);
+  assert.deepEqual(res, { type: 5, data: { flags: 64 } }, 'only they see the answer');
+  assert.match(reply.content, /\nhttps:\/\/discord\.gg\/studio$/);
+  assert.match(JSON.stringify(post.embeds), /DevLounge earns a share/);
+  t.discord.invites.set('home', { guild: { id: '900000000000000001', name: 'DevLounge' }, expires_at: null });
+  t.discord.invites.set('short', { guild: { id: '910000000000000009', name: 'Ceazy' }, expires_at: '2030-01-01T00:00:00Z' });
+  const sent = t.discord.channel.length;
+  for (const [invite, answer] of [[null, /Paste the Ceazy invite/], ['https://evil.example/discord.gg/studio', /Paste the Ceazy invite/], ['https://discord.gg/gone', /doesn’t work/], ['https://discord.gg/home', /is for DevLounge/], ['https://discord.gg/short', /stops working/]]) {
+    await panel(t, 'ceazy', '8', invite);
+    assert.match(JSON.stringify(t.discord.replies.at(-1)), answer);
+  }
+  assert.equal(t.discord.channel.length, sent, 'nothing was posted');
 });
 
 test('website parts and scams open privately, then change in place', async () => {
