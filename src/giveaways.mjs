@@ -1,5 +1,5 @@
 /** Giveaways: a message with an Enter button, and winners drawn by the every-minute job. */
-import { UserError, randomId } from './util.mjs';
+import { UserError, randomId, inviteCode } from './util.mjs';
 import { parseDuration } from './duration.mjs';
 import { RANKS, inEventTeam } from './permissions.mjs';
 import { COLORS, clip, escapeMd, simple } from './embeds.mjs';
@@ -189,7 +189,7 @@ async function find(ctx, interaction, input, status) {
 
 /** The server behind an invite link, once it is certain that the DevLounge bot can see who is in it. */
 async function findServer(ctx, actor, input, endsAt) {
-  const code = String(input).trim().match(/^<?(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([\w-]{2,100})\/?(?:\?\S*)?>?$/i)?.[1];
+  const code = inviteCode(input);
   if (!code) throw new UserError('For `server`, paste an invite link, such as `https://discord.gg/example`.');
   const invite = await ctx.discord.getInvite(code).catch(e => { throw e.status ? new UserError(explainDiscord(e)) : e; });
   if (!invite?.guild) throw new UserError('That invite doesn’t work. Ask for a new one that never expires.');

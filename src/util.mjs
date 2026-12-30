@@ -14,3 +14,6 @@ export const parseModlogId = input => {
   return id;
 };
 export const modlogUrl = (config, id) => `${config.siteUrl}/modlogs/${id}`;
+
+/** The code in a Discord invite link, or undefined when it isn't one. */
+export const inviteCode = input => String(input ?? '').trim().match(/^<?(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([\w-]{2,100})\/?(?:\?\S*)?>?$/i)?.[1];

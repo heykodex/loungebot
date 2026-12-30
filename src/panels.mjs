@@ -1,5 +1,5 @@
-/** The server's fixed messages: info, scam awareness, partners, tickets and the market rules (/panel), and verification (/verifymessage). */
-import { UserError } from './util.mjs';
+/** The server's fixed messages: info, scam awareness, partners, Ceazy, tickets and the market rules (/panel), and verification (/verifymessage). */
+import { UserError, inviteCode } from './util.mjs';
 import { simple, banner, COLORS } from './embeds.mjs';
 import { marketRulesPanel } from './market-rules.mjs';
 
@@ -87,6 +87,30 @@ const partner = ctx => ({
   }],
   components: [row(press('Apply to partner', 'tk:new:partner'))],
 });
+/** Our referral link for Ceazy comes from whoever posts this. It must not be in the code, because the code is public. */
+async function ceazy(ctx, { invite }) {
+  const code = inviteCode(invite);
+  if (!code || code.length > 90) throw new UserError('Paste the Ceazy invite link in `invite`, such as `https://discord.gg/example`.');
+  const found = await ctx.discord.getInvite(code);
+  if (!found?.guild) throw new UserError('That invite doesn’t work. Ask Ceazy for a new one that never expires.');
+  if (found.guild.id === ctx.config.guildId) throw new UserError('That invite is for DevLounge. Paste the one from Ceazy.');
+  if (found.expires_at) throw new UserError('That invite stops working later. Ask Ceazy for one that never expires.');
+  return {
+    embeds: [{
+      title: 'Need something custom made?', color: 0x7681fb, description: 'Ceazy is our development partner. They’re a studio that takes custom orders, so you can hand your project to a team.',
+      fields: [
+        { name: 'How to order', value: '1. Press **Join Ceazy**\n2. Open a development ticket in their server\n3. Tell them what you need, and they’ll send you a price' },
+        { name: 'Good to know', value: 'Ceazy handles the orders, payments and support in their own server. DevLounge earns a share when you order through this button.' },
+      ],
+      footer: { text: 'Agree on the price and what you’ll get before you pay.' },
+      ...banner(ctx, 'ceazy'),
+    }],
+    // Discord only colours buttons that answer, never ones that open a link. So this one carries the invite and answers with it.
+    components: [row(press('Join Ceazy', `cz:join:${code}`))],
+  };
+}
+/** The private answer to Join Ceazy. Discord shows the invite as a card with its own join button. */
+export const ceazyInvite = code => ({ content: `Here’s your invite to Ceazy:\nhttps://discord.gg/${code}`, allowed_mentions: { parse: [] } });
 const tickets = ctx => ({
   embeds: [{
     title: 'Need staff?', color: COLORS.info, description: 'Open a ticket and talk to staff in private.',
@@ -112,11 +136,11 @@ export const verifyPanel = ctx => ({
 });
 
 export const PANELS = {
-  info: { name: 'Info', make: info }, scams: { name: 'Scam awareness', make: scams }, partner: { name: 'Partner info', make: partner },
+  info: { name: 'Info', make: info }, scams: { name: 'Scam awareness', make: scams }, partner: { name: 'Partner info', make: partner }, ceazy: { name: 'Ceazy', make: ceazy },
   tickets: { name: 'Tickets', make: tickets }, market: { name: 'Market rules', make: marketRulesPanel },
 };
-export async function postPanel(ctx, id, channel) {
+export async function postPanel(ctx, id, channel, options = {}) {
   if (!Object.hasOwn(PANELS, id ?? '')) throw new UserError('Pick which message to post.');
-  await ctx.discord.send(channel, { ...await PANELS[id].make(ctx), allowed_mentions: { parse: [] } });
+  await ctx.discord.send(channel, { ...await PANELS[id].make(ctx, options), allowed_mentions: { parse: [] } });
   return simple(`${PANELS[id].name} posted`, `Posted in <#${channel}>. You can delete the old one now.`, COLORS.ok);
 }
