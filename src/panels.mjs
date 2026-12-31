@@ -1,4 +1,4 @@
-/** The server's fixed messages: info, scam awareness, partners, Ceazy, tickets and the market rules (/panel), and verification (/verifymessage). */
+/** The server's fixed messages: info, scam awareness, partners, Ceazy, RoSchool, tickets and the market rules (/panel), and verification (/verifymessage). */
 import { UserError, inviteCode } from './util.mjs';
 import { simple, banner, COLORS } from './embeds.mjs';
 import { marketRulesPanel } from './market-rules.mjs';
@@ -87,14 +87,18 @@ const partner = ctx => ({
   }],
   components: [row(press('Apply to partner', 'tk:new:partner'))],
 });
-/** Our referral link for Ceazy comes from whoever posts this. It must not be in the code, because the code is public. */
-async function ceazy(ctx, { invite }) {
-  const code = inviteCode(invite);
-  if (!code || code.length > 90) throw new UserError('Paste the Ceazy invite link in `invite`, such as `https://discord.gg/example`.');
+/** Checks an invite before it goes on a panel. Whoever posts gives it, because partner links must not be in this public code. */
+async function inviteTo(ctx, name, input) {
+  const code = inviteCode(input);
+  if (!code || code.length > 90) throw new UserError(`Paste the ${name} invite link in \`invite\`, such as \`https://discord.gg/example\`.`);
   const found = await ctx.discord.getInvite(code);
-  if (!found?.guild) throw new UserError('That invite doesn’t work. Ask Ceazy for a new one that never expires.');
-  if (found.guild.id === ctx.config.guildId) throw new UserError('That invite is for DevLounge. Paste the one from Ceazy.');
-  if (found.expires_at) throw new UserError('That invite stops working later. Ask Ceazy for one that never expires.');
+  if (!found?.guild) throw new UserError(`That invite doesn’t work. Ask ${name} for a new one that never expires.`);
+  if (found.guild.id === ctx.config.guildId) throw new UserError(`That invite is for DevLounge. Paste the one from ${name}.`);
+  if (found.expires_at) throw new UserError(`That invite stops working later. Ask ${name} for one that never expires.`);
+  return code;
+}
+async function ceazy(ctx, { invite }) {
+  const code = await inviteTo(ctx, 'Ceazy', invite);
   return {
     embeds: [{
       title: 'Need something custom made?', color: 0x7681fb, description: 'Ceazy is our development partner. They’re a studio that takes custom orders, so you can hand your project to a team.',
@@ -109,8 +113,28 @@ async function ceazy(ctx, { invite }) {
     components: [row(press('Join Ceazy', `cz:join:${code}`))],
   };
 }
-/** The private answer to Join Ceazy. Discord shows the invite as a card with its own join button. */
-export const ceazyInvite = code => ({ content: `Here’s your invite to Ceazy:\nhttps://discord.gg/${code}`, allowed_mentions: { parse: [] } });
+async function roschool(ctx, { invite }) {
+  const code = await inviteTo(ctx, 'RoSchool', invite);
+  return {
+    embeds: [{
+      title: 'Want to learn Roblox development?', color: 0xffc91f, description: 'RoSchool is our affiliate. They teach scripting, building, animation and more in their own server.',
+      fields: [
+        { name: '🎓 Free classes', value: '- **Animation Revival**: animate in Blender, for beginners\n- **Visual Arts Effect**: make better VFX in Roblox Studio\n- **Sound Empire**: learn music theory and improve your sounds' },
+        { name: '💳 Paid classes', value: '- **Scripting Classes**: learn to script for the first time, in Lua, JavaScript and more\n- **Building Broad**: build better in Roblox Studio, with plugins and more\n- **Modeling**\n- **Graphics**' },
+        { name: 'How to join', value: 'Press **More Courses** to get your invite to RoSchool.' },
+      ],
+      footer: { text: 'RoSchool runs the classes and payments. Check the price with them before you pay.' },
+      ...banner(ctx, 'roschool'),
+    }],
+    components: [row(press('More Courses', `rs:join:${code}`))],
+  };
+}
+/** The private answer to Join Ceazy and More Courses. Discord shows the invite as a card with its own join button. */
+const INVITES = { cz: 'Ceazy', rs: 'RoSchool' };
+export function partnerInvite(id) {
+  const [who, , code] = id.split(':');
+  return { content: `Here’s your invite to ${INVITES[who]}:\nhttps://discord.gg/${code}`, allowed_mentions: { parse: [] } };
+}
 const tickets = ctx => ({
   embeds: [{
     title: 'Need staff?', color: COLORS.info, description: 'Open a ticket and talk to staff in private.',
@@ -136,7 +160,7 @@ export const verifyPanel = ctx => ({
 });
 
 export const PANELS = {
-  info: { name: 'Info', make: info }, scams: { name: 'Scam awareness', make: scams }, partner: { name: 'Partner info', make: partner }, ceazy: { name: 'Ceazy', make: ceazy },
+  info: { name: 'Info', make: info }, scams: { name: 'Scam awareness', make: scams }, partner: { name: 'Partner info', make: partner }, ceazy: { name: 'Ceazy', make: ceazy }, roschool: { name: 'RoSchool', make: roschool },
   tickets: { name: 'Tickets', make: tickets }, market: { name: 'Market rules', make: marketRulesPanel },
 };
 export async function postPanel(ctx, id, channel, options = {}) {

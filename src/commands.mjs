@@ -7,7 +7,7 @@ import { giveawayCommand, giveawayButton } from './giveaways.mjs';
 import { rankCommand, leaderboardCommand, turnPage } from './levels.mjs';
 import { raidCommand, raidButton } from './raids.mjs';
 import { marketPost, marketTopic } from './market-rules.mjs';
-import { PANELS, postPanel, verifyPanel, infoTopic, scamTopic, ceazyInvite } from './panels.mjs';
+import { PANELS, postPanel, verifyPanel, infoTopic, scamTopic, partnerInvite } from './panels.mjs';
 import { ticketPicker } from './tickets.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
@@ -60,7 +60,7 @@ export const COMMANDS = [
   { name: 'verifymessage', description: 'Post the verification message with its Start verification button (administrators)', default_member_permissions: '8',
     options: [opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] })] },
   { name: 'panel', description: 'Post one of the server’s fixed messages (administrators)', default_member_permissions: '8',
-    options: [opt(STRING, 'message', 'Which message', true, { choices: Object.entries(PANELS).map(([value, p]) => ({ name: p.name, value })) }), opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] }), opt(STRING, 'invite', 'Only for Ceazy: our invite link to their server', false, { max_length: 200 })] },
+    options: [opt(STRING, 'message', 'Which message', true, { choices: Object.entries(PANELS).map(([value, p]) => ({ name: p.name, value })) }), opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] }), opt(STRING, 'invite', 'Only for Ceazy and RoSchool: the invite link to their server', false, { max_length: 200 })] },
   { name: 'view', description: 'View staff-only information', options: [
     { type: SUB, name: 'alts', description: 'See a member’s alt accounts and linked Roblox account', options: [opt(USER, 'user', 'Member', true)] },
   ] },
@@ -283,7 +283,7 @@ const noteSaved = ({ id, targetId }) => simple('📝 Note saved', `Staff-only no
 export async function runComponent(ctx, interaction) {
   if (interaction.data.custom_id === 'mr:post') return marketPost(ctx); // for everyone, like the topics
   if (/^mr:(open|next)$/.test(interaction.data.custom_id)) return marketTopic(ctx, interaction.data.values?.[0]);
-  if (/^cz:join:[\w-]+$/.test(interaction.data.custom_id)) return ceazyInvite(interaction.data.custom_id.slice(8));
+  if (/^(cz|rs):join:[\w-]+$/.test(interaction.data.custom_id)) return partnerInvite(interaction.data.custom_id);
   if (/^in:(open|next)$/.test(interaction.data.custom_id)) return infoTopic(ctx, interaction.data.values?.[0]);
   if (/^sc:(open|next)$/.test(interaction.data.custom_id)) return scamTopic(ctx, interaction.data.values?.[0]);
   if (interaction.data.custom_id === 'tk:start') return ticketPicker();
