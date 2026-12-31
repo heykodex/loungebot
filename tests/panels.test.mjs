@@ -50,6 +50,20 @@ test('the Ceazy button answers with our invite, and it only posts with one that 
   assert.equal(t.discord.channel.length, sent, 'nothing was posted');
 });
 
+test('the RoSchool message says which classes cost money, and its button answers with their invite', async () => {
+  const t = await boot(), post = await panel(t, 'roschool'), [free, paid] = post.embeds[0].fields;
+  assert.deepEqual([free.name, paid.name], ['🎓 Free classes', '💳 Paid classes']);
+  for (const name of ['Animation', 'Visual', 'Sound']) assert.ok(free.value.includes(name) && !paid.value.includes(name), name);
+  for (const name of ['Scripting', 'Building', 'Modeling', 'Graphics']) assert.ok(paid.value.includes(name) && !free.value.includes(name), name);
+  assert.match(JSON.stringify(post.embeds), /affiliate/);
+  assert.deepEqual(post.components[0].components, [{ type: 2, style: 1, label: 'More Courses', custom_id: 'rs:join:studio' }]);
+  const { res, reply } = await press(t, 'rs:join:studio');
+  assert.deepEqual(res, { type: 5, data: { flags: 64 } });
+  assert.equal(reply.content, 'Here’s your invite to RoSchool:\nhttps://discord.gg/studio');
+  await panel(t, 'roschool', '8', null);
+  assert.match(JSON.stringify(t.discord.replies.at(-1)), /Paste the RoSchool invite/);
+});
+
 test('website parts and scams open privately, then change in place', async () => {
   const t = await boot();
   for (const [key, topics] of [['in', WEBSITE], ['sc', SCAMS]]) {
