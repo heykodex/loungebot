@@ -104,3 +104,14 @@ test('a ticket: button, type, form, and the website opens it', async () => {
   assert.match(no.embeds[0].description, /5 open tickets/);
   assert.match(no.embeds[0].fields[1].value, /since Monday/, 'what they typed isn’t lost');
 });
+
+test('the bot’s profile: picture, banner and About Me, and the old text is printed first', async () => {
+  const { setProfile, ABOUT } = await import('../scripts/profile.mjs'), calls = [], said = [], log = console.log;
+  console.log = x => said.push(x);
+  try { await setProfile('secret-token', async (url, o) => { calls.push([o.method, url.split('/v10')[1], o.body && JSON.parse(o.body)]); return Response.json({ username: 'bot', avatar: 'a', banner: 'b', description: 'the old text' }); }); } finally { console.log = log; }
+  assert.deepEqual(calls.map(c => c.slice(0, 2).join(' ')), ['GET /applications/@me', 'GET /users/@me', 'PATCH /users/@me', 'PATCH /applications/@me']);
+  assert.ok(calls[2][2].avatar.startsWith('data:image/png;base64,') && calls[2][2].banner.startsWith('data:image/gif;base64,') && !('username' in calls[2][2]));
+  assert.ok(ABOUT.length <= 400 && calls[3][2].description === ABOUT);
+  assert.ok(said[0].includes('the old text') && !said.join('').includes('secret-token'));
+  await assert.rejects(setProfile('secret-token', async () => new Response('no', { status: 401 })), /Discord 401/);
+});

@@ -11,7 +11,8 @@ const press = (label, custom_id, style = 1) => ({ type: 2, style, label, custom_
 
 // --- Info --------------------------------------------------------------------------------------------------------
 export const WEBSITE = {
-  market: { label: 'Marketplace', hint: 'Hire developers, or get hired', text: 'Post what you need or what you offer, and browse listings from other developers. Every listing is checked before it’s posted.', links: [['Browse listings', '/marketplace'], ['Post a listing', '/marketplace/new']] },
+  network: { label: 'DevLounge Network', hint: 'One post, many servers. Coming soon', text: 'Post a listing once, and share it with other Roblox developer servers. You choose if yours is shared, and each server’s own staff decide what gets posted there.\n\nWe’re still testing it, so it isn’t open to everyone yet.', links: [['See how it works', '/#network'], ['Network Policy', '/network-policy']] },
+  market: { label: 'Marketplace', hint: 'Hire developers, or get hired', text: 'Type what you need or what you offer in our Hiring or For Hire channel, or post it on the website. Say what the work is and give a real price. Every listing is checked before it’s posted.', links: [['Browse listings', '/marketplace'], ['Post a listing', '/marketplace/new']] },
   portfolios: { label: 'Portfolios', hint: 'Show your work', text: 'Make a page with your best projects, and look at what other developers have made. Staff check each project before it goes live.', links: [['Make your portfolio', '/portfolios/mine'], ['Browse portfolios', '/portfolios']] },
   match: { label: 'Find a match', hint: 'People to build with', text: 'Say what you do and who you’re looking for in your portfolio, and we show you people who fit. You only connect if you both say yes.', links: [['Find a match', '/portfolios/matches']] },
   skills: { label: 'Skill roles', hint: 'Show what you’re good at', text: 'Send examples of your work and staff review them. Your role shows here and on your For Hire listings. There are three tiers: Starter, Evolving and Master.', links: [['Apply for a skill role', '/marketplace/skill']] },
@@ -24,7 +25,7 @@ export function infoTopic(ctx, id) {
   const t = Object.hasOwn(WEBSITE, id ?? '') && WEBSITE[id];
   if (!t) throw new UserError('That part is gone. Pick another one.');
   const appeal = `https://appeal.${new URL(ctx.config.siteUrl).hostname}`;
-  return { embeds: [{ title: t.label, description: t.text, color: COLORS.info }], components: [menu('in:next', 'Pick a part of the website', WEBSITE, id), row(...t.links.map(([label, path]) => link(ctx, label, path === 'appeal' ? appeal : path)))], allowed_mentions: { parse: [] } };
+  return { embeds: [{ title: t.label, description: t.text, color: COLORS.info }], components: [menu('in:next', 'See what DevLounge has', WEBSITE, id), row(...t.links.map(([label, path]) => link(ctx, label, path === 'appeal' ? appeal : path)))], allowed_mentions: { parse: [] } };
 }
 
 /** A channel by its plain name, whatever emoji or divider is around it. Falls back to the name as text. */
@@ -35,14 +36,17 @@ async function info(ctx) {
   return {
     embeds: [{
       title: 'Welcome to DevLounge', color: COLORS.info,
-      description: 'A community for Roblox developers: scripters, builders, modelers, UI designers, animators and everyone learning. Find people to build with, get hired, get feedback or just hang out.',
+      description: 'A community for Roblox developers, from scripters and builders to people who are still learning.',
       fields: [
+        { name: 'Coming soon: DevLounge Network', value: 'Post a listing once, and share it with other Roblox developer servers. We’re testing it now.' },
+        { name: 'Hire or get hired', value: `Type what you need in ${mention(channels, 'hiring')}, or what you offer in ${mention(channels, 'for-hire')}. It’s checked, then posted as a listing.` },
+        { name: 'Find people to build with', value: `[Matchmaking](${ctx.config.siteUrl}/portfolios/matches) shows you people who fit, and why. You only connect if you both say yes.` },
         { name: 'Getting started', value: `1. Read ${mention(channels, 'rules')}\n2. [Verify your account](${ctx.config.verifyUrl})\n3. Pick your roles in ${mention(channels, 'roles')}\n4. Say hi in ${mention(channels, 'general')}` },
-        { name: 'Our website', value: 'The marketplace, tickets, appeals and more are at [devlounge.cc](' + ctx.config.siteUrl + '). Pick a part below to see what it does. Only you will see the answer.' },
+        { name: 'Want to know more?', value: 'Pick a part below to see what it does. Only you will see the answer.' },
       ],
       ...banner(ctx, 'info'),
     }],
-    components: [menu('in:open', 'Pick a part of the website', WEBSITE), row(press('Open a ticket', 'tk:start'), link(ctx, 'Open the website', '/'))],
+    components: [menu('in:open', 'See what DevLounge has', WEBSITE), row(press('Open a ticket', 'tk:start'), link(ctx, 'Open the website', '/'))],
   };
 }
 
