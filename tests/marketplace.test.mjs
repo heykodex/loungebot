@@ -43,7 +43,7 @@ test('/status says so when there is nothing, and explains an unreachable or unco
   assert.match(text(await t.command('other', 'status')), /isn’t connected to the website/);
 });
 
-test('Report Post opens a form first, and submitting it sends the report', async () => {
+test('Report opens a form first, and submitting it sends the report', async () => {
   const t = await boot();
   const res = await t.signed(t.interaction('other', { custom_id: `mk:report:${ID}` }, 3));
   const modal = await res.json();
@@ -54,7 +54,7 @@ test('Report Post opens a form first, and submitting it sends the report', async
   assert.match(text(t.discord.replies.at(-1)), /Report sent/);
 });
 
-test('Contact and Remove Post go to the website, which decides; refusals reach the person', async () => {
+test('Contact and Delete go to the website, which decides; refusals reach the person', async () => {
   const t = await boot();
   t.discord.web = () => Response.json({ ok: true, userId: USERS.troll[0], username: 'troll', title: 'A job' });
   const contact = await t.signed(t.interaction('other', { custom_id: `mk:contact:${ID}` }, 3));
@@ -66,7 +66,7 @@ test('Contact and Remove Post go to the website, which decides; refusals reach t
   assert.match(text(t.discord.replies.at(-1)), /Only Marketplace Staff can remove posts/);
   t.discord.web = () => Response.json({ ok: true, removed: true, discord: true });
   await t.signed(t.interaction('mod', { custom_id: `mk:remove:${ID}` }, 3));
-  assert.match(text(t.discord.replies.at(-1)), /Post removed/);
+  assert.match(text(t.discord.replies.at(-1)), /Listing deleted/);
 });
 
 test('malformed Marketplace buttons are refused before anything is sent', async () => {

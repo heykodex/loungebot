@@ -37,7 +37,7 @@ function statusLines(items) {
 
 export async function runMarketCommand(ctx, interaction) {
   const name = interaction.data.name, user = interaction.member.user;
-  if (name === 'post') return { embeds: [{ title: 'Post a listing', description: 'Post a Looking For Developers or For Hire listing on the Marketplace website. Staff review it before it goes live, and it’s posted here once approved.', color: BLUE }], components: [link(ctx, '/marketplace', 'Open the Marketplace')] };
+  if (name === 'post') return { embeds: [{ title: 'Post a listing', description: 'Type it in the right market channel in your own words, with a price, and the bot turns it into a listing. Or use the form on the Marketplace website. Listings are checked before they’re posted.', color: BLUE }], components: [link(ctx, '/marketplace', 'Open the Marketplace')] };
   if (name === 'apply') return { embeds: [{ title: 'Apply for a skill role', description: 'Skill roles show your verified skills on For Hire listings. Apply on the website with your work examples and proof of ownership.', color: BLUE }], components: [link(ctx, '/marketplace/skill', 'Apply for a skill role')] };
   // /status: the website returns only this person's own items, keyed by the signed Discord ID.
   const { posts, applications } = await web(ctx, { action: 'status', userId: user.id });
@@ -50,7 +50,7 @@ export async function runMarketCommand(ctx, interaction) {
 
 export const isMarket = interaction => (interaction.type === 2 && MARKET_COMMANDS.has(interaction.data?.name)) || ([3, 5].includes(interaction.type) && /^mk:/.test(interaction.data?.custom_id ?? ''));
 
-/** The Report Post button opens a form. Nothing is sent until it's submitted. */
+/** The Report button opens a form. Nothing is sent until it's submitted. */
 export const reportModal = postId => ({ type: 9, data: { custom_id: `mk:reportmodal:${postId}`, title: 'Report this listing', components: [{ type: 1, components: [{ type: 4, custom_id: 'reason', style: 2, label: 'What’s wrong with it?', min_length: 5, max_length: 1000, required: true }] }] } });
 
 export async function runMarketComponent(ctx, interaction) {
@@ -62,7 +62,7 @@ export async function runMarketComponent(ctx, interaction) {
   }
   if (action === 'remove') {
     const res = await web(ctx, { action: 'remove', userId: user.id, postId: id });
-    return simple('Post removed', res.discord ? `${id} was removed from the website and this message was updated.` : `${id} was removed from the website, but this message couldn’t be updated.`, COLORS.ok);
+    return simple('Listing deleted', res.discord ? `${id} was removed from the website and this message was updated.` : `${id} was removed from the website, but this message couldn’t be updated.`, COLORS.ok);
   }
   throw new UserError('That button is out of date.');
 }

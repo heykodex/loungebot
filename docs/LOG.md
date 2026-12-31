@@ -8,7 +8,7 @@ The DevLounge bot writes everything that happens in the server to one private ch
 - **Server:** channels, permissions, roles, invites, webhooks, emojis, stickers, sounds, threads, forum posts, events, AutoMod and settings, with who changed them.
 - **DevLounge:** tickets, appeals, listings, skill applications, portfolios, warnings, mutes, bans, notes, giveaways, raid mode and the staff portal. These arrive within a minute.
 
-Bots' own messages, private threads and **reports about staff** are left out, and so is what people write in tickets and appeals.
+Bots' own messages, private threads and **reports about staff** are left out, listings typed in the market channels too unless the check refuses one, and so is what people write in tickets and appeals.
 
 ## Setting it up
 1. In the [Discord Developer Portal](https://discord.com/developers/applications) → the app → **Bot**, turn on **Server Members Intent** and **Message Content Intent**.
