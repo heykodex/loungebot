@@ -1,12 +1,12 @@
 # Listings typed in Discord
 
-Someone types a listing in a market channel, in their own words. The DevLounge bot deletes the message, the website checks it, and it comes back as a listing with **Contact**, **Delete** and **Report**.
+Someone types a listing in the Hiring or For Hire channel, in their own words. The DevLounge bot deletes the message, the website checks it, and it comes back as a listing with **Contact**, **Delete** and **Report**.
 
 | What happens | When |
 | --- | --- |
 | It goes live right away | The automatic check finds nothing wrong |
 | Staff look first | The check isn't sure or isn't available, or there is a picture or a link outside roblox.com |
-| The person is asked to fix it | No price, too short, no picture in a For Hire channel, or the wrong channel |
+| The person is asked to fix it | No price, too short, or the wrong channel |
 | It's refused | It clearly breaks a market rule. The server log gets a card |
 
 People get the answer in a private message, with their own text to copy. With DMs closed, a note in the channel says so and disappears after 30 seconds.

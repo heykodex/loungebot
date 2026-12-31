@@ -8,8 +8,8 @@ import { banner, COLORS } from './embeds.mjs';
 const list = (...lines) => lines.map(l => `- ${l}`).join('\n');
 
 export const TOPICS = {
-  post: { label: 'How to post', hint: 'What a listing needs', text: `Type it in the right market channel, in your own words. Say clearly what you need or offer, and set a real price. The bot turns it into a listing. You can also press **Post a listing** to use the form.\n\n${list(
-    '**Looking For Developers:** you want to hire someone', '**For Hire:** you offer your work. Add at least one picture of something you made')}\n\nEvery listing is checked first. If the automatic check isn’t sure, or there’s a picture, staff look at it. Use \`/status\` to follow yours, and take it down when it’s filled.` },
+  post: { label: 'How to post', hint: 'What a listing needs', text: `Type it in our Hiring or For Hire channel, in your own words. Say clearly what you need or offer, and set a real price. The bot turns it into a listing. You can also press **Post a listing** to use the form.\n\n${list(
+    '**Looking For Developers:** you want to hire someone', '**For Hire:** you offer your work. A picture of your work helps, but staff check it first')}\n\nEvery listing is checked first. If the automatic check isn’t sure, or there’s a picture, staff look at it. Use \`/status\` to follow yours, and take it down when it’s filled.` },
   buy: { label: 'Hiring someone', hint: 'Before you pay', text: list(
     'Be clear about what you want, your budget and your deadline', 'Agree on the price, the work, revisions and who owns the result **in writing**, before work starts', 'For large jobs, split the payment into milestones', 'Pay on time once the work is delivered as agreed') },
   sell: { label: 'Working for someone', hint: 'Before you take a job', text: list(
@@ -29,7 +29,7 @@ const link = (ctx, label, path) => ({ type: 2, style: 5, label, url: `${ctx.conf
 export const marketRulesPanel = ctx => ({
   embeds: [{
     title: 'Market Rules', color: COLORS.ok,
-    description: 'Hire Roblox developers, or get hired. Type your listing in the right market channel, and the bot checks it and posts it for you.',
+    description: 'Hire Roblox developers, or get hired. Type your listing in our Hiring or For Hire channel, and the bot checks it and posts it for you.',
     fields: [
       { name: 'The rules in short', value: list('Be honest about what you offer, what it costs and what you own', 'No scams, stolen work, malware, harassment or sexual content', 'Never share a password, cookie or login code', 'DevLounge doesn’t handle payments and can’t guarantee a deal') },
       { name: 'Want to know more?', value: 'Pick a topic below. Only you will see the answer. By posting or answering a listing, you agree to the full rules.' },
@@ -41,7 +41,7 @@ export const marketRulesPanel = ctx => ({
 
 /** The Post a listing button: which kind, then straight to that form on the website. */
 export const marketPost = ctx => ({
-  embeds: [{ title: 'Post a listing', color: COLORS.ok, description: '**Looking For Developers:** you want to hire someone.\n**For Hire:** you offer your work. Have a picture of something you made ready.\n\nType it in the right market channel, or fill in the form on our website. Every listing is checked first, and `/status` shows how it’s going.' }],
+  embeds: [{ title: 'Post a listing', color: COLORS.ok, description: '**Looking For Developers:** you want to hire someone.\n**For Hire:** you offer your work. The website form needs a picture of something you made.\n\nType it in our Hiring or For Hire channel, or fill in the form on our website. Every listing is checked first, and `/status` shows how it’s going.' }],
   components: [{ type: 1, components: [link(ctx, 'Looking For Developers', 'new/lfd'), link(ctx, 'For Hire', 'new/fh')] }],
   allowed_mentions: { parse: [] },
 });

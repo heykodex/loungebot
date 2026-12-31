@@ -25,8 +25,8 @@
     // The server log: see docs/LOG.md. Remove the channel to turn it off. LOG_IGNORE_CHANNEL_IDS: channels or categories to leave out.
     "LOG_CHANNEL_ID": "1586090456234852352",
     "LOG_IGNORE_CHANNEL_IDS": "",
-    // Market channels where people type a listing: see docs/MARKET.md. Remove the line to turn it off. The same channels as in the website's config/marketplace-roles.ts.
-    "TYPED_LISTING_CHANNEL_IDS": "1586270243989495919,1586357936035463319,1586358064813047808,1586358213765234779,1586361318011699331,1586362628672851989,1586364107429515455,1586362683538804796",
+    // Hiring and For Hire, where people type a listing: see docs/MARKET.md. Remove the line to turn it off. The same channels as in the website's config/marketplace-roles.ts.
+    "TYPED_LISTING_CHANNEL_IDS": "1586270243989495919,1586361318011699331",
     "RAID_ALERT_CHANNEL_ID": "1585686119566151872",
     "WELCOME_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif"
   },

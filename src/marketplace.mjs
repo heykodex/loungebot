@@ -37,7 +37,7 @@ function statusLines(items) {
 
 export async function runMarketCommand(ctx, interaction) {
   const name = interaction.data.name, user = interaction.member.user;
-  if (name === 'post') return { embeds: [{ title: 'Post a listing', description: 'Type it in the right market channel in your own words, with a price, and the bot turns it into a listing. Or use the form on the Marketplace website. Listings are checked before they’re posted.', color: BLUE }], components: [link(ctx, '/marketplace', 'Open the Marketplace')] };
+  if (name === 'post') return { embeds: [{ title: 'Post a listing', description: 'Type it in our Hiring or For Hire channel in your own words, with a price, and the bot turns it into a listing. Or use the form on the Marketplace website. Listings are checked before they’re posted.', color: BLUE }], components: [link(ctx, '/marketplace', 'Open the Marketplace')] };
   if (name === 'apply') return { embeds: [{ title: 'Apply for a skill role', description: 'Skill roles show your verified skills on For Hire listings. Apply on the website with your work examples and proof of ownership.', color: BLUE }], components: [link(ctx, '/marketplace/skill', 'Apply for a skill role')] };
   // /status: the website returns only this person's own items, keyed by the signed Discord ID.
   const { posts, applications } = await web(ctx, { action: 'status', userId: user.id });
