@@ -2,13 +2,14 @@
  * The DevLounge bot's live connection to Discord, for the server log. A Durable Object: one small program Cloudflare keeps running.
  *
  * It holds the connection open, writes down what it needs to describe a change (names, roles, who is in voice, and the last
- * three days of messages) and posts cards in the log channel. It never answers commands or punishes anyone, so if it stops,
- * only the log stops. When the connection drops, Discord replays what was missed: where it got to is saved with every event.
+ * three days of messages) and posts cards in the log channel. It also picks up listings typed in the market channels
+ * (typed-listings.mjs). It never answers commands or punishes anyone, so if it stops, only those two stop. When the connection drops, Discord replays what was missed: where it got to is saved with every event.
  *
  * Posting happens in alarms, a few seconds after something happened. That leaves time for the audit log to say who did it,
  * and it gives every batch a fresh set of requests, which the free plan limits.
  */
 import { createDiscord } from './discord.mjs';
+import { createTypedListings } from './typed-listings.mjs';
 import { person, joined, left, memberChanges, memberRow, messageDeleted, messageEdited, messagesPurged, voice, threadMade, fromAudit, merge, pack } from './log-cards.mjs';
 
 const GATEWAY = 'https://gateway.discord.gg';
@@ -40,6 +41,7 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
         'voice (id TEXT PRIMARY KEY, channel TEXT NOT NULL)', 'places (id TEXT PRIMARY KEY, parent TEXT, type INTEGER)',
       ]) this.sql.exec(`CREATE TABLE IF NOT EXISTS ${table} WITHOUT ROWID`);
       this.sql.exec('CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT, at INTEGER NOT NULL, data TEXT NOT NULL)');
+      this.typed = createTypedListings(this, { env, fetcher, now });
     }
 
     // --- Storage -------------------------------------------------------------------------------------------------
@@ -74,14 +76,14 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
     async plan() {
       const t = now(), first = this.rows(`SELECT MIN(at) at FROM queue${this.get('public') ? " WHERE key='public'" : ''}`)[0]?.at;
       const post = first == null ? Infinity : Math.max(Number(first) + WAIT, this.get('holdUntil') ?? 0);
-      const next = Math.max(t + 50, Math.min(post, this.beatAt ?? Infinity, this.ws || this.opening ? Infinity : this.get('retryAt') ?? t, t + 45_000));
+      const next = Math.max(t + 50, Math.min(post, this.beatAt ?? Infinity, this.ws || this.opening ? Infinity : this.get('retryAt') ?? t, this.typed.next(), t + 45_000));
       if (this.alarmAt && this.alarmAt > t && this.alarmAt <= next) return;
       this.alarmAt = next;
       await this.state.storage.setAlarm(next);
     }
     async alarm() {
       this.alarmAt = null;
-      try { await this.keepOpen(); this.beat(); this.tidy(); await this.post(); } catch (e) { console.error('log', e.stack ?? e.message); }
+      try { await this.keepOpen(); this.beat(); this.tidy(); this.typed.run(); await this.post(); } catch (e) { console.error('log', e.stack ?? e.message); }
       await this.plan();
     }
     /** The every-minute job calls this: it wakes the connection up, and hands over what happened on the website. */
@@ -164,6 +166,7 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
         if (after) this.set('session', { ...after, seq: s });
       });
       if (this.askMembers) { this.askMembers = false; this.say(8, { guild_id: this.guild, query: '', limit: 0 }); }
+      this.typed.run();
       await this.plan();
     }
 
@@ -201,6 +204,7 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
           return this.add(voice(person(d.member?.user) ?? this.user(d.user_id) ?? { id: d.user_id, name: d.user_id }, before, after, at));
         }
         case 'MESSAGE_CREATE':
+          if (!d.author?.bot && !d.webhook_id && [0, 19].includes(d.type ?? 0) && this.typed.has(d.channel_id)) return this.typed.take(d);
           if (d.author?.bot || d.webhook_id || !(d.content || d.attachments?.length) || !this.watched(d.channel_id)) return;
           return void this.sql.exec('INSERT OR REPLACE INTO messages VALUES (?,?)', pad(d.id), JSON.stringify({ id: d.id, channel: d.channel_id, user: person(d.author), text: d.content ?? '', files: (d.attachments ?? []).map(a => String(a.filename).slice(0, 100)) }));
         case 'MESSAGE_UPDATE': {

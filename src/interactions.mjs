@@ -37,7 +37,7 @@ export async function handleInteraction(ctx, request, waitUntil) {
   if (!fresh.rowsAffected) return json({ type: 4, data: { flags: 64, content: 'That command was already received.' } });
 
   const market = isMarket(interaction);
-  // The Report Post button opens a form straight away; the report is sent when the form is submitted.
+  // The Report button opens a form straight away; the report is sent when the form is submitted.
   if (market && interaction.type === 3 && interaction.data.custom_id.startsWith('mk:report:')) return json(reportModal(interaction.data.custom_id.split(':')[2]));
   // Picking what a ticket is about opens its form.
   const ticket = modal && interaction.data.custom_id.startsWith('tk:form:');
