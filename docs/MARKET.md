@@ -1,5 +1,7 @@
 # Listings typed in Discord
 
+**Off since 1 January 2027.** The DevLounge Network bot does this now. To go back, turn off `/market` of that bot first, then move the two channel IDs in `wrangler.jsonc` from `LOG_IGNORE_CHANNEL_IDS` to `TYPED_LISTING_CHANNEL_IDS` and deploy.
+
 Someone types a listing in the Hiring or For Hire channel, in their own words. The DevLounge bot deletes the message, the website checks it, and it comes back as a listing with **Contact**, **Delete** and **Report**.
 
 | What happens | When |
