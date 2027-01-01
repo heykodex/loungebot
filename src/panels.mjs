@@ -12,7 +12,7 @@ const press = (label, custom_id, style = 1) => ({ type: 2, style, label, custom_
 
 // --- Info --------------------------------------------------------------------------------------------------------
 export const WEBSITE = {
-  network: { label: 'DevLounge Network', hint: 'One post, many servers. Coming soon', text: 'Post a listing once, and share it with other Roblox developer servers. You choose if yours is shared, and each server’s own staff decide what gets posted there.\n\nWe’re still testing it, so it isn’t open to everyone yet.', links: [['See how it works', '/#network'], ['Network Policy', '/network-policy']] },
+  network: { label: 'DevLounge Network', hint: 'One post, many servers', text: 'Post a listing once, and share it with other Roblox developer servers. You choose if yours is shared, and each server’s own staff decide what gets posted there.\n\nRun a developer server? You can ask to join.', links: [['See the Network Tree', '/network'], ['Network Policy', '/network-policy']] },
   market: { label: 'Marketplace', hint: 'Hire developers, or get hired', text: 'Type what you need or what you offer in our Hiring or For Hire channel, or post it on the website. Say what the work is and give a real price. Every listing is checked before it’s posted.', links: [['Browse listings', '/marketplace'], ['Post a listing', '/marketplace/new']] },
   portfolios: { label: 'Portfolios', hint: 'Show your work', text: 'Make a page with your best projects, and look at what other developers have made. Staff check each project before it goes live.', links: [['Make your portfolio', '/portfolios/mine'], ['Browse portfolios', '/portfolios']] },
   match: { label: 'Find a match', hint: 'People to build with', text: 'Say what you do and who you’re looking for in your portfolio, and we show you people who fit. You only connect if you both say yes.', links: [['Find a match', '/portfolios/matches']] },
@@ -41,7 +41,7 @@ async function info(ctx) {
       title: 'Welcome to DevLounge', color: COLORS.info,
       description: 'A community for Roblox developers, from scripters and builders to people who are still learning.',
       fields: [
-        { name: 'Coming soon: DevLounge Network', value: 'Post a listing once, and share it with other Roblox developer servers. We’re testing it now.' },
+        { name: 'DevLounge Network', value: 'Post a listing once, and share it with other Roblox developer servers. Pick it below to see how.' },
         { name: 'Hire or get hired', value: `Type what you need in ${mention(channels, 'hiring')}, or what you offer in ${mention(channels, 'for-hire')}. It’s checked, then posted as a listing.` },
         { name: 'Find people to build with', value: `[Matchmaking](${ctx.config.siteUrl}/portfolios/matches) shows you people who fit, and why. You only connect if you both say yes.` },
         { name: 'Getting started', value: start.map((s, i) => `${i + 1}. ${s}`).join('\n') },
