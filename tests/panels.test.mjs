@@ -142,3 +142,18 @@ test('the bot’s profile: picture, banner and About Me, and the old text is pri
   assert.ok(said[0].includes('the old text') && !said.join('').includes('secret-token'));
   await assert.rejects(setProfile('secret-token', async () => new Response('no', { status: 401 })), /Discord 401/);
 });
+
+test('/goal is for administrators, and hands the goal to the live connection', async () => {
+  const t = await boot(), asked = [];
+  const ask = async (permissions, options) => { const i = t.interaction('boss', { name: 'goal', options }); i.member.permissions = permissions; i.channel_id = '555000000000000001'; await t.signed(i); return JSON.stringify(t.discord.replies.at(-1)); };
+  const members = [{ name: 'members', value: 1250 }];
+  assert.match(await ask('8', members), /live connection is off/);
+  let answer = { count: 1124, goal: 1250, channel: '555000000000000001', posted: true };
+  t.env.LOG = { idFromName: n => n, get: () => ({ fetch: async (_url, init) => { asked.push(JSON.parse(init.body)); return Response.json(answer); } }) };
+  assert.match(await ask('0', members), /Only administrators/);
+  assert.equal(asked.length, 0);
+  assert.match(await ask('8', members), /goal is \*\*1,250\*\* members/);
+  assert.deepEqual(asked, [{ goal: { goal: 1250, here: '555000000000000001' } }]);
+  answer = { error: 'Pick a higher goal.' };
+  assert.match(await ask('8', members), /Pick a higher goal/);
+});

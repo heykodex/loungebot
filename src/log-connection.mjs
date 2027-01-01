@@ -3,13 +3,14 @@
  *
  * It holds the connection open, writes down what it needs to describe a change (names, roles, who is in voice, and the last
  * three days of messages) and posts cards in the log channel. It also picks up listings typed in the market channels
- * (typed-listings.mjs). It never answers commands or punishes anyone, so if it stops, only those two stop. When the connection drops, Discord replays what was missed: where it got to is saved with every event.
+ * (typed-listings.mjs) and keeps the member goal up to date (goal.mjs). It never punishes anyone, so if it stops, only those stop. When the connection drops, Discord replays what was missed: where it got to is saved with every event.
  *
  * Posting happens in alarms, a few seconds after something happened. That leaves time for the audit log to say who did it,
  * and it gives every batch a fresh set of requests, which the free plan limits.
  */
 import { createDiscord } from './discord.mjs';
 import { createTypedListings } from './typed-listings.mjs';
+import { createGoal } from './goal.mjs';
 import { person, joined, left, memberChanges, memberRow, messageDeleted, messageEdited, messagesPurged, voice, threadMade, fromAudit, merge, pack } from './log-cards.mjs';
 
 const GATEWAY = 'https://gateway.discord.gg';
@@ -42,6 +43,7 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
       ]) this.sql.exec(`CREATE TABLE IF NOT EXISTS ${table} WITHOUT ROWID`);
       this.sql.exec('CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT, at INTEGER NOT NULL, data TEXT NOT NULL)');
       this.typed = createTypedListings(this, { env, fetcher, now });
+      this.goal = createGoal(this, { env, fetcher, now, sleep });
     }
 
     // --- Storage -------------------------------------------------------------------------------------------------
@@ -76,19 +78,20 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
     async plan() {
       const t = now(), first = this.rows(`SELECT MIN(at) at FROM queue${this.get('public') ? " WHERE key='public'" : ''}`)[0]?.at;
       const post = first == null ? Infinity : Math.max(Number(first) + WAIT, this.get('holdUntil') ?? 0);
-      const next = Math.max(t + 50, Math.min(post, this.beatAt ?? Infinity, this.ws || this.opening ? Infinity : this.get('retryAt') ?? t, this.typed.next(), t + 45_000));
+      const next = Math.max(t + 50, Math.min(post, this.beatAt ?? Infinity, this.ws || this.opening ? Infinity : this.get('retryAt') ?? t, this.typed.next(), this.goal.next(), t + 45_000));
       if (this.alarmAt && this.alarmAt > t && this.alarmAt <= next) return;
       this.alarmAt = next;
       await this.state.storage.setAlarm(next);
     }
     async alarm() {
       this.alarmAt = null;
-      try { await this.keepOpen(); this.beat(); this.tidy(); this.typed.run(); await this.post(); } catch (e) { console.error('log', e.stack ?? e.message); }
+      try { await this.keepOpen(); this.beat(); this.tidy(); this.typed.run(); this.goal.run(); await this.post(); } catch (e) { console.error('log', e.stack ?? e.message); }
       await this.plan();
     }
     /** The every-minute job calls this: it wakes the connection up, and hands over what happened on the website. */
     async fetch(request) {
       const body = request.method === 'POST' ? await request.json() : {};
+      if (body.goal) return Response.json(await this.goal.set(body.goal));
       if (body.entries) this.state.storage.transactionSync(() => { for (const e of body.entries) this.add(e); this.set('cursors', body.cursors); });
       await this.keepOpen().catch(e => console.error('log', e.message));
       await this.plan();
@@ -141,6 +144,8 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
     }
     intents() { const less = this.get('less') ?? 0; return INTENTS.base | (less < 2 ? INTENTS.members : 0) | (less < 1 ? INTENTS.content : 0); }
 
+    seesMembers() { return !!(this.intents() & INTENTS.members); }
+
     async receive(raw) {
       const { op, d, s, t } = JSON.parse(typeof raw === 'string' ? raw : new TextDecoder().decode(raw));
       if (op === 11) { this.acked = true; return; }
@@ -184,10 +189,11 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
       const me = this.get('me');
       switch (t) {
         case 'GUILD_MEMBERS_CHUNK': return this.chunk(d, at);
-        case 'GUILD_MEMBER_ADD': this.saveMember(d); return this.add(joined(d, at));
+        case 'GUILD_MEMBER_ADD': this.saveMember(d); this.goal.changed(); return this.add(joined(d, at));
         case 'GUILD_MEMBER_REMOVE': {
           const before = this.member(d.user.id);
           this.sql.exec('DELETE FROM members WHERE id=?', d.user.id);
+          this.goal.changed();
           return this.add(left(d.user, before, at), `left:${d.user.id}`);
         }
         case 'GUILD_MEMBER_UPDATE': {
@@ -302,6 +308,7 @@ export function createLogConnection({ open = openSocket, fetcher = (...a) => fet
       if (known) for (const r of this.rows('SELECT id, data FROM members WHERE gen<? LIMIT 200', gen)) { const b = JSON.parse(r.data); this.add(left({ id: r.id, username: b.tag, global_name: b.name, avatar: b.avatar }, b, at)); }
       this.sql.exec('DELETE FROM members WHERE gen<?', gen);
       this.set('members', true);
+      this.goal.changed();
     }
 
     // --- Posting -------------------------------------------------------------------------------------------------
