@@ -156,4 +156,7 @@ test('/goal is for administrators, and hands the goal to the live connection', a
   assert.deepEqual(asked, [{ goal: { goal: 1250, here: '555000000000000001' } }]);
   answer = { error: 'Pick a higher goal.' };
   assert.match(await ask('8', members), /Pick a higher goal/);
+  answer = { cursors: {}, connected: true, waiting: 0 }; // what the connection's older code says, right after an update
+  const early = await ask('8', members);
+  assert.match(early, /just updated/); assert.doesNotMatch(early, /NaN|undefined/);
 });

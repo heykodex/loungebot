@@ -269,6 +269,8 @@ export async function runCommand(ctx, interaction) {
     if (!ctx.live) throw new UserError('The live connection is off, so I can’t count members.');
     const r = await (await ctx.live().fetch('https://log.internal/', { method: 'POST', body: JSON.stringify({ goal: { goal: o.members, here: interaction.channel_id, to: o.channel } }) })).json();
     if (r.error) throw new UserError(r.error);
+    // Right after an update, the connection can still run the old code for a moment, and that doesn't know goals.
+    if (!r.goal || !r.channel) throw new UserError('I was just updated and I’m still starting up. Nothing was changed. Try again in a few minutes.');
     const many = Number(r.goal).toLocaleString('en-US');
     return simple(r.posted ? 'Member goal posted' : 'Goal changed', `The goal is **${many}** members, in <#${r.channel}>.${r.late ? ' The picture couldn’t be changed yet. I’ll try again in a minute.' : r.posted ? ' Use `/goal` again to change it.' : ''}`, COLORS.ok);
   }
