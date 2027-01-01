@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, USERS } from './harness.mjs';
 import { PANELS, WEBSITE, SCAMS } from '../src/panels.mjs';
+import { GUIDES } from '../src/guides.mjs';
 import { CATEGORIES } from '../src/tickets.mjs';
 
 const boot = async () => { const t = await setup(); t.env.STAFF_API_SECRET = 'secret'; t.env.PANEL_IMAGES_URL = 'https://example.com/a/'; t.discord.invites.set('studio', { guild: { id: '910000000000000009', name: 'Ceazy' }, expires_at: null }); return t; };
@@ -63,12 +64,31 @@ test('the RoSchool message says which classes cost money, and its button answers
   for (const name of ['Animation', 'Visual', 'Sound']) assert.ok(free.value.includes(name) && !paid.value.includes(name), name);
   for (const name of ['Scripting', 'Building', 'Modeling', 'Graphics']) assert.ok(paid.value.includes(name) && !free.value.includes(name), name);
   assert.match(JSON.stringify(post.embeds), /affiliate/);
-  assert.deepEqual(post.components[0].components, [{ type: 2, style: 1, label: 'More Courses', custom_id: 'rs:join:studio' }]);
+  assert.deepEqual(post.components[1].components, [{ type: 2, style: 1, label: 'More Courses', custom_id: 'rs:join:studio' }]);
   const { res, reply } = await press(t, 'rs:join:studio');
   assert.deepEqual(res, { type: 5, data: { flags: 64 } });
   assert.equal(reply.content, 'Here’s your invite to RoSchool:\nhttps://discord.gg/studio');
   await panel(t, 'roschool', '8', null);
   assert.match(JSON.stringify(t.discord.replies.at(-1)), /Paste the RoSchool invite/);
+});
+
+test('every RoSchool guide opens privately, fits in Discord, and keeps the invite', async () => {
+  const t = await boot(), [{ components: [topics] }] = (await panel(t, 'roschool')).components;
+  assert.equal(topics.custom_id, 'rs:open:studio');
+  assert.deepEqual(topics.options.map(o => o.value), Object.keys(GUIDES));
+  for (const { value, label, description } of topics.options) {
+    assert.ok(label.length <= 100 && description.length <= 100);
+    const { res, reply } = await press(t, topics.custom_id, [value]), [e] = reply.embeds;
+    assert.deepEqual(res, { type: 5, data: { flags: 64 } }, 'only they see it');
+    assert.ok(e.title.startsWith(GUIDES[value].label) && /RoSchool/.test(e.footer.text));
+    assert.ok(size(e) < 6000 && e.fields.length <= 25 && e.fields.every(f => f.name.length <= 256 && f.value.length <= 1024), value);
+    assert.ok(e.fields.every(f => (f.value.match(/```/g) ?? []).length % 2 === 0 && (f.value.match(/\*\*/g) ?? []).length % 2 === 0), value);
+    const [again] = reply.components[0].components;
+    assert.equal(again.options.find(o => o.default).value, value);
+    assert.equal(reply.components[1].components[0].custom_id, 'rs:join:studio');
+    assert.deepEqual((await press(t, again.custom_id, [value])).res, { type: 6 }, 'the next one replaces it');
+  }
+  for (const bad of ['constructor', 'nope', undefined]) assert.match(JSON.stringify((await press(t, 'rs:next:studio', bad && [bad])).reply), /That guide is gone/);
 });
 
 test('website parts and scams open privately, then change in place', async () => {
