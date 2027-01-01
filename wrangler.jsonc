@@ -24,9 +24,10 @@
     "PANEL_IMAGES_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets",
     // The server log: see docs/LOG.md. Remove the channel to turn it off. LOG_IGNORE_CHANNEL_IDS: channels or categories to leave out.
     "LOG_CHANNEL_ID": "1586090456234852352",
-    "LOG_IGNORE_CHANNEL_IDS": "",
-    // Hiring and For Hire, where people type a listing: see docs/MARKET.md. Remove the line to turn it off. The same channels as in the website's config/marketplace-roles.ts.
-    "TYPED_LISTING_CHANNEL_IDS": "1586270243989495919,1586361318011699331",
+    "LOG_IGNORE_CHANNEL_IDS": "1586270243989495919,1586361318011699331",
+    // Off: the DevLounge Network bot handles listings typed in Hiring and For Hire now, and two bots must not answer the same message.
+    // The log leaves those two channels out above. To turn it back on, move both IDs here: see docs/MARKET.md.
+    "TYPED_LISTING_CHANNEL_IDS": "",
     "RAID_ALERT_CHANNEL_ID": "1585686119566151872",
     "WELCOME_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif"
   },
