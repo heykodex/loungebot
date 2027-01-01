@@ -9,7 +9,7 @@ const list = (...lines) => lines.map(l => `- ${l}`).join('\n');
 
 export const TOPICS = {
   post: { label: 'How to post', hint: 'What a listing needs', text: `Type it in our Hiring or For Hire channel, in your own words. Say clearly what you need or offer, and set a real price. The bot turns it into a listing. You can also press **Post a listing** to use the form.\n\n${list(
-    '**Looking For Developers:** you want to hire someone', '**For Hire:** you offer your work. A picture of your work helps, but staff check it first')}\n\nEvery listing is checked first. If the automatic check isn’t sure, or there’s a picture, staff look at it. Use \`/status\` to follow yours, and take it down when it’s filled.` },
+    '**Looking For Developers:** you want to hire someone', '**For Hire:** you offer your work. A picture of your work helps, but staff check it first')}\n\nEvery listing is checked first. If the automatic check isn’t sure, or there’s a picture, staff look at it. Use \`/listing\` from the DevLounge Network bot to see yours, and take it down when it’s filled. Listings from the form are on our website, under My listings.` },
   buy: { label: 'Hiring someone', hint: 'Before you pay', text: list(
     'Be clear about what you want, your budget and your deadline', 'Agree on the price, the work, revisions and who owns the result **in writing**, before work starts', 'For large jobs, split the payment into milestones', 'Pay on time once the work is delivered as agreed') },
   sell: { label: 'Working for someone', hint: 'Before you take a job', text: list(
@@ -41,8 +41,8 @@ export const marketRulesPanel = ctx => ({
 
 /** The Post a listing button: which kind, then straight to that form on the website. */
 export const marketPost = ctx => ({
-  embeds: [{ title: 'Post a listing', color: COLORS.ok, description: '**Looking For Developers:** you want to hire someone.\n**For Hire:** you offer your work. The website form needs a picture of something you made.\n\nType it in our Hiring or For Hire channel, or fill in the form on our website. Every listing is checked first, and `/status` shows how it’s going.' }],
-  components: [{ type: 1, components: [link(ctx, 'Looking For Developers', 'new/lfd'), link(ctx, 'For Hire', 'new/fh')] }],
+  embeds: [{ title: 'Post a listing', color: COLORS.ok, description: '**Looking For Developers:** you want to hire someone.\n**For Hire:** you offer your work. The website form needs a picture of something you made.\n\nType it in our Hiring or For Hire channel, or fill in the form on our website. Every listing is checked first. You can follow one from the form on our website, under My listings.' }],
+  components: [{ type: 1, components: [link(ctx, 'Looking For Developers', 'new/lfd'), link(ctx, 'For Hire', 'new/fh'), link(ctx, 'My listings', 'mine')] }],
   allowed_mentions: { parse: [] },
 });
 

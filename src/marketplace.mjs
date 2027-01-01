@@ -7,7 +7,7 @@ import { UserError, hex } from './util.mjs';
 import { simple, COLORS, clip, escapeMd } from './embeds.mjs';
 
 const POST_ID = /^MK-[A-HJ-NP-Z2-9]{8}$/;
-export const MARKET_COMMANDS = new Set(['post', 'apply', 'status']);
+export const MARKET_COMMANDS = new Set(['apply']);
 
 async function sign(secret, text) {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -27,25 +27,12 @@ export async function web(ctx, body, path = '/internal/marketplace') {
   return out;
 }
 
-const link = (ctx, path, label) => ({ type: 1, components: [{ type: 2, style: 5, label, url: `${ctx.config.siteUrl}${path}` }] });
+const link = (ctx, path, label) => ({ type: 2, style: 5, label, url: `${ctx.config.siteUrl}${path}` });
 const BLUE = COLORS.info;
-const when = iso => (iso ? `<t:${Math.floor(Date.parse(iso) / 1000)}:d>` : '—');
 
-function statusLines(items) {
-  return items.map(i => `**${escapeMd(i.id)}** · ${escapeMd(i.kind)} · ${escapeMd(i.category)}\n${i.status}${i.position ? ` · queue position ${i.position}` : ''} · sent ${when(i.submitted)} · updated ${when(i.updated)}${i.url ? ` · [View](${i.url})` : ''}`).join('\n\n');
-}
-
-export async function runMarketCommand(ctx, interaction) {
-  const name = interaction.data.name, user = interaction.member.user;
-  if (name === 'post') return { embeds: [{ title: 'Post a listing', description: 'Type it in our Hiring or For Hire channel in your own words, with a price, and the bot turns it into a listing. Or use the form on the Marketplace website. Listings are checked before they’re posted.', color: BLUE }], components: [link(ctx, '/marketplace', 'Open the Marketplace')] };
-  if (name === 'apply') return { embeds: [{ title: 'Apply for a skill role', description: 'Skill roles show your verified skills on For Hire listings. Apply on the website with your work examples and proof of ownership.', color: BLUE }], components: [link(ctx, '/marketplace/skill', 'Apply for a skill role')] };
-  // /status: the website returns only this person's own items, keyed by the signed Discord ID.
-  const { posts, applications } = await web(ctx, { action: 'status', userId: user.id });
-  const sections = [];
-  if (posts.length) sections.push(`__Listings__\n${statusLines(posts)}`);
-  if (applications.length) sections.push(`__Skill applications__\n${statusLines(applications)}`);
-  if (!sections.length) return { ...simple('Your submissions', 'You haven’t sent anything yet. Use `/post` for a listing or `/apply` for a skill role.', BLUE) };
-  return { embeds: [{ title: 'Your submissions', description: clip(sections.join('\n\n'), 4000), color: BLUE, footer: { text: 'Only you can see this.' } }], components: [link(ctx, '/marketplace/mine', 'Open My listings')], allowed_mentions: { parse: [] } };
+/** Only skill roles. Listings have their own commands on the DevLounge Network bot, so people never see the same thing twice. */
+export function runMarketCommand(ctx) {
+  return { embeds: [{ title: 'Apply for a skill role', description: 'Skill roles show your verified skills on For Hire listings. Apply on the website with your work examples and proof of ownership. You can also see how your applications are going there.', color: BLUE }], components: [{ type: 1, components: [link(ctx, '/marketplace/skill', 'Apply for a skill role'), link(ctx, '/marketplace/mine', 'My applications')] }] };
 }
 
 export const isMarket = interaction => (interaction.type === 2 && MARKET_COMMANDS.has(interaction.data?.name)) || ([3, 5].includes(interaction.type) && /^mk:/.test(interaction.data?.custom_id ?? ''));

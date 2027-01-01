@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup, text, USERS } from './harness.mjs';
 import { hex } from '../src/util.mjs';
+import { COMMANDS } from '../src/commands.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const SECRET = 'mk-secret';
 const sign = async (ts, raw) => {
@@ -11,36 +13,29 @@ const sign = async (ts, raw) => {
 const boot = async () => { const t = await setup(); t.env.STAFF_API_SECRET = SECRET; return t; };
 const ID = 'MK-ABCD2345';
 
-test('/post and /apply reply privately with the right links and talk to nothing', async () => {
-  const t = await boot();
-  const post = await t.command('other', 'post'), apply = await t.command('other', 'apply');
-  assert.equal(post.components[0].components[0].url, 'https://devlounge.cc/marketplace');
-  assert.equal(apply.components[0].components[0].url, 'https://devlounge.cc/marketplace/skill');
+test('/apply replies privately with the right links and talks to nothing', async () => {
+  const t = await boot(), apply = await t.command('other', 'apply');
+  assert.deepEqual(apply.components[0].components.map(b => b.url), ['https://devlounge.cc/marketplace/skill', 'https://devlounge.cc/marketplace/mine']);
   assert.equal(t.discord.webCalls.length, 0);
-  const res = await t.signed(t.interaction('other', { name: 'post' }));
+  const res = await t.signed(t.interaction('other', { name: 'apply' }));
   assert.deepEqual((await res.json()).data, { flags: 64 }); // ephemeral
 });
 
-test('/status asks the website for this person’s own items, signed, and shows what comes back', async () => {
-  const t = await boot();
-  t.discord.web = () => Response.json({ ok: true, posts: [{ id: ID, kind: 'LFD', category: 'Scripter', status: 'In Queue', position: 3, submitted: '2026-12-24T10:00:00Z', updated: '2026-12-24T10:00:00Z', url: null }], applications: [{ id: 'SK-ABCD2345', kind: 'Skill', category: 'Starter Scripter', status: 'Under Review', position: 1, submitted: '2026-12-24T10:00:00Z', updated: '2026-12-25T10:00:00Z' }] });
-  const reply = await t.command('other', 'status');
-  const call = t.discord.webCalls[0];
-  assert.deepEqual(call.body, { action: 'status', userId: USERS.other[0] });
-  assert.equal(call.headers['x-staff-signature'], await sign(call.headers['x-staff-timestamp'], call.raw));
-  const out = text(reply);
-  assert.match(out, /In Queue · queue position 3/); assert.match(out, /Under Review · queue position 1/); assert.match(out, /Starter Scripter/);
-  assert.match(out, /Only you can see this/);
+test('listings have no commands here, because the DevLounge Network bot has them, and no message mentions the old ones', async () => {
+  for (const name of ['post', 'status']) assert.ok(!COMMANDS.some(c => c.name === name), name);
+  for (const f of readdirSync('src')) assert.doesNotMatch(readFileSync(`src/${f}`, 'utf8'), /`\/(post|status)\\?`/, f);
 });
 
-test('/status says so when there is nothing, and explains an unreachable or unconfigured website', async () => {
-  const t = await boot();
-  t.discord.web = () => Response.json({ ok: true, posts: [], applications: [] });
-  assert.match(text(await t.command('other', 'status')), /haven’t sent anything yet/);
+test('the website is asked with a signature, and an unreachable or unconfigured one is explained', async () => {
+  const t = await boot(), contact = async () => { await t.signed(t.interaction('other', { custom_id: `mk:contact:${ID}` }, 3)); return text(t.discord.replies.at(-1)); };
+  t.discord.web = () => Response.json({ ok: true, userId: USERS.troll[0], username: 'troll', title: 'A job' });
+  await contact();
+  const call = t.discord.webCalls[0];
+  assert.equal(call.headers['x-staff-signature'], await sign(call.headers['x-staff-timestamp'], call.raw));
   t.discord.web = () => { throw new Error('down'); };
-  assert.match(text(await t.command('other', 'status')), /couldn’t be reached/);
+  assert.match(await contact(), /couldn’t be reached/);
   delete t.env.STAFF_API_SECRET;
-  assert.match(text(await t.command('other', 'status')), /isn’t connected to the website/);
+  assert.match(await contact(), /isn’t connected to the website/);
 });
 
 test('Report opens a form first, and submitting it sends the report', async () => {
