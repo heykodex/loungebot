@@ -1,0 +1,17 @@
+name: Update the bot's Discord profile
+# Sets the bot's picture, banner and About Me. Runs when one of them changes on main, or by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+    paths: ['scripts/profile.mjs', 'assets/bot-avatar.png', 'assets/bot-banner.gif']
+  workflow_dispatch:
+jobs:
+  profile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/profile.mjs
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
