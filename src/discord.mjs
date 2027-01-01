@@ -6,13 +6,15 @@ export class DiscordError extends Error {
 }
 
 export function createDiscord({ token, fetcher, sleep = ms => new Promise(r => setTimeout(r, ms)) }) {
-  async function call(method, path, { body, reason, auth = true } = {}) {
+  async function call(method, path, { body, file, reason, auth = true } = {}) {
     const headers = { 'user-agent': 'DiscordBot (https://devlounge.cc, 1.0)' };
     if (auth) headers.authorization = `Bot ${token}`;
-    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (body !== undefined && !file) headers['content-type'] = 'application/json';
+    let content = body === undefined ? undefined : JSON.stringify(body);
+    if (file) { const form = new FormData(); form.set('payload_json', content); form.set('files[0]', file.data, file.name); content = form; }
     if (reason) headers['x-audit-log-reason'] = encodeURIComponent(reason).slice(0, 500);
     for (let attempt = 0; ; attempt++) {
-      const res = await fetcher(API + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      const res = await fetcher(API + path, { method, headers, body: content });
       if (res.status === 204) return null;
       const data = await res.json().catch(() => ({}));
       if (res.ok) return data;
@@ -35,7 +37,8 @@ export function createDiscord({ token, fetcher, sleep = ms => new Promise(r => s
       const channel = await call('POST', '/users/@me/channels', { body: { recipient_id: user } });
       return call('POST', `/channels/${channel.id}/messages`, { body: payload });
     },
-    send: (channel, payload) => call('POST', `/channels/${channel}/messages`, { body: payload }),
+    /** `file`: { name, data }, to upload with the message. */
+    send: (channel, payload, file) => call('POST', `/channels/${channel}/messages`, { body: payload, file }),
     /** Until a time in seconds, or null to open them again. Discord allows up to a day. */
     pauseInvites: (guild, until) => call('PUT', `/guilds/${guild}/incident-actions`, { body: { invites_disabled_until: until == null ? null : new Date(until * 1000).toISOString() } }),
     editMessage: (channel, message, payload) => call('PATCH', `/channels/${channel}/messages/${message}`, { body: payload }),

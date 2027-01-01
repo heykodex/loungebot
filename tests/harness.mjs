@@ -29,7 +29,7 @@ export async function setup() {
   const discord = {
     calls: [], webCalls: [], web: () => Response.json({ ok: false, error: 'no stub' }), dms: [], replies: [], channel: [], closedDms: new Set(), failures: new Map(),
     members: new Map(Object.entries({ owner: [], boss: [], mod: [ROLES.mod], senior: [ROLES.senior], troll: [], other: [] }).map(([k, roles]) => [USERS[k][0], roles])),
-    servers: new Map(), invites: new Map(), places: [], written: new Map(), invitesPaused: null, joinFlags: 0, roleNames: [], timeouts: new Map(), bans: new Set(), files: new Map(),
+    servers: new Map(), invites: new Map(), places: [], written: new Map(), invitesPaused: null, joinFlags: 0, roleNames: [], timeouts: new Map(), bans: new Set(), files: new Map(), uploads: [], banners: true,
     did: (method, pattern) => discord.calls.filter(c => c.method === method && pattern.test(c.path)),
   };
   const reply = (body, status = 200) => status === 204 ? new Response(null, { status }) : Response.json(body, { status });
@@ -41,12 +41,14 @@ export async function setup() {
       discord.webCalls.push(call);
       return discord.web(call);
     }
+    if (target.hostname === 'example.com') return discord.banners ? new Response(`GIF89a ${target.pathname}`, { headers: { 'content-type': 'image/gif' } }) : new Response('down', { status: 503 });
     if (target.hostname === 'cdn.discordapp.com') {
       const file = discord.files.get(target.pathname);
       return file ? new Response(file) : new Response('gone', { status: 404 });
     }
     const path = target.pathname.replace('/api/v10', '');
-    const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;
+    const form = init.body instanceof FormData ? init.body : null, body = form ? JSON.parse(form.get('payload_json')) : typeof init.body === 'string' ? JSON.parse(init.body) : null;
+    if (form) discord.uploads.push({ name: form.get('files[0]').name, text: await form.get('files[0]').text(), type: init.headers['content-type'] });
     discord.calls.push({ method, path, body, query: target.searchParams });
     for (const [key, failure] of discord.failures) if (`${method} ${path}`.startsWith(key)) return reply({ code: failure.code, message: 'nope', retry_after: failure.retry }, failure.status);
     let m;

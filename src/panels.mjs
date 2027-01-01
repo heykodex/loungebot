@@ -28,11 +28,13 @@ export function infoTopic(ctx, id) {
   return { embeds: [{ title: t.label, description: t.text, color: COLORS.info }], components: [menu('in:next', 'See what DevLounge has', WEBSITE, id), row(...t.links.map(([label, path]) => link(ctx, label, path === 'appeal' ? appeal : path)))], allowed_mentions: { parse: [] } };
 }
 
-/** A channel by its plain name, whatever emoji or divider is around it. Falls back to the name as text. */
-const mention = (channels, name) => { const c = channels.find(x => [0, 5].includes(x.type) && x.name.toLowerCase().replace(/[^a-z-]/g, '').replace(/^-+|-+$/g, '') === name); return c ? `<#${c.id}>` : `**#${name}**`; };
+/** A channel by its plain name, whatever emoji or divider is around it. */
+const find = (channels, ...names) => { const c = names.map(name => channels.find(x => [0, 5].includes(x.type) && x.name.toLowerCase().replace(/[^a-z-]/g, '').replace(/^-+|-+$/g, '') === name)).find(Boolean); return c && `<#${c.id}>`; };
+const mention = (channels, ...names) => find(channels, ...names) ?? `**#${names[0]}**`;
 
 async function info(ctx) {
-  const channels = await ctx.discord.getChannels(ctx.config.guildId).catch(() => []);
+  const channels = await ctx.discord.getChannels(ctx.config.guildId).catch(() => []), roles = find(channels, 'roles');
+  const start = [`Read ${mention(channels, 'rules')}`, `[Verify your account](${ctx.config.verifyUrl})`, roles && `Pick your roles in ${roles}`, `Say hi in ${mention(channels, 'chat', 'general')}`].filter(Boolean);
   return {
     embeds: [{
       title: 'Welcome to DevLounge', color: COLORS.info,
@@ -41,7 +43,7 @@ async function info(ctx) {
         { name: 'Coming soon: DevLounge Network', value: 'Post a listing once, and share it with other Roblox developer servers. We’re testing it now.' },
         { name: 'Hire or get hired', value: `Type what you need in ${mention(channels, 'hiring')}, or what you offer in ${mention(channels, 'for-hire')}. It’s checked, then posted as a listing.` },
         { name: 'Find people to build with', value: `[Matchmaking](${ctx.config.siteUrl}/portfolios/matches) shows you people who fit, and why. You only connect if you both say yes.` },
-        { name: 'Getting started', value: `1. Read ${mention(channels, 'rules')}\n2. [Verify your account](${ctx.config.verifyUrl})\n3. Pick your roles in ${mention(channels, 'roles')}\n4. Say hi in ${mention(channels, 'general')}` },
+        { name: 'Getting started', value: start.map((s, i) => `${i + 1}. ${s}`).join('\n') },
         { name: 'Want to know more?', value: 'Pick a part below to see what it does. Only you will see the answer.' },
       ],
       ...banner(ctx, 'info'),
@@ -167,8 +169,15 @@ export const PANELS = {
   info: { name: 'Info', make: info }, scams: { name: 'Scam awareness', make: scams }, partner: { name: 'Partner info', make: partner }, ceazy: { name: 'Ceazy', make: ceazy }, roschool: { name: 'RoSchool', make: roschool },
   tickets: { name: 'Tickets', make: tickets }, market: { name: 'Market rules', make: marketRulesPanel },
 };
+/** Posts a message with its banner uploaded. From a link, Discord sometimes leaves the picture out without saying so. If the file can't be read, the link is still there. */
+export async function sendPanel(ctx, channel, payload) {
+  const link = payload.embeds[0].image?.url, res = link && await ctx.fetch(link).catch(() => null), data = res?.ok && await res.blob().catch(() => null);
+  const name = link?.split('/').pop(), file = data ? { name, data } : undefined, [first, ...rest] = payload.embeds;
+  if (link && !file) console.error('banner not loaded', link, res?.status);
+  await ctx.discord.send(channel, { ...payload, ...(file && { embeds: [{ ...first, image: { url: `attachment://${name}` } }, ...rest] }), allowed_mentions: { parse: [] } }, file);
+}
 export async function postPanel(ctx, id, channel, options = {}) {
   if (!Object.hasOwn(PANELS, id ?? '')) throw new UserError('Pick which message to post.');
-  await ctx.discord.send(channel, { ...await PANELS[id].make(ctx, options), allowed_mentions: { parse: [] } });
+  await sendPanel(ctx, channel, await PANELS[id].make(ctx, options));
   return simple(`${PANELS[id].name} posted`, `Posted in <#${channel}>. You can delete the old one now.`, COLORS.ok);
 }
