@@ -34,8 +34,9 @@
     "WELCOME_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif"
   },
   "keep_vars": true,
-  // The live connection to Discord that writes the server log.
-  "durable_objects": { "bindings": [{ "name": "LOG", "class_name": "LogConnection" }] },
+  // The live connection to Discord that writes the server log. "immediate": it takes new code right away. Otherwise Cloudflare lets it
+  // run the old code for up to 5 minutes, while the commands are already new. Discord replays what it misses while it reconnects.
+  "durable_objects": { "bindings": [{ "name": "LOG", "class_name": "LogConnection" }], "code_update_strategy": { "mode": "immediate" } },
   "migrations": [{ "tag": "log-v1", "new_sqlite_classes": ["LogConnection"] }],
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }
