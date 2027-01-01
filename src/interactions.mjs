@@ -59,6 +59,6 @@ export async function handleInteraction(ctx, request, waitUntil) {
   // Everyone shares a giveaway, a raid alert or the market rules, so their buttons answer privately instead of changing it.
   // A ticket form that came from a private message answers in that same message.
   if (ticket && Number(interaction.message?.flags) & 64) return json({ type: 6 });
-  const privately = command || modal || market || /^(gw:enter:|raid:|(mr|in|sc):open$|mr:post$|tk:start$|(cz|rs):join:)/.test(interaction.data.custom_id);
+  const privately = command || modal || market || /^(gw:enter:|raid:|(mr|in|sc):open$|mr:post$|tk:start$|(cz|rs):join:|rs:open:)/.test(interaction.data.custom_id);
   return json(privately ? { type: 5, data: { flags: 64 } } : { type: 6 });
 }

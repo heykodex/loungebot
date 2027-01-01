@@ -2,6 +2,7 @@
 import { UserError, inviteCode } from './util.mjs';
 import { simple, banner, COLORS } from './embeds.mjs';
 import { marketRulesPanel } from './market-rules.mjs';
+import { GUIDES } from './guides.mjs';
 
 const list = (...lines) => lines.map(l => `- ${l}`).join('\n');
 const row = (...components) => ({ type: 1, components });
@@ -127,12 +128,22 @@ async function roschool(ctx, { invite }) {
       fields: [
         { name: '🎓 Free classes', value: '- **Animation Revival**: animate in Blender, for beginners\n- **Visual Arts Effect**: make better VFX in Roblox Studio\n- **Sound Empire**: learn music theory and improve your sounds' },
         { name: '💳 Paid classes', value: '- **Scripting Classes**: learn to script for the first time, in Lua, JavaScript and more\n- **Building Broad**: build better in Roblox Studio, with plugins and more\n- **Modeling**\n- **Graphics**' },
-        { name: 'How to join', value: 'Press **More Courses** to get your invite to RoSchool.' },
+        { name: '📖 Start here', value: 'New to this? Pick a topic below to read a free beginner guide from RoSchool. Only you will see it.' },
+        { name: 'Want to learn more?', value: 'Press **More Courses** to get your invite to RoSchool.' },
       ],
       footer: { text: 'RoSchool runs the classes and payments. Check the price with them before you pay.' },
       ...banner(ctx, 'roschool'),
     }],
-    components: [row(press('More Courses', `rs:join:${code}`))],
+    components: [menu(`rs:open:${code}`, 'Pick a topic', GUIDES), row(press('More Courses', `rs:join:${code}`))],
+  };
+}
+/** One of RoSchool's guides. The menu carries their invite, so More Courses works there too. */
+export function guideTopic(customId, id) {
+  const g = Object.hasOwn(GUIDES, id ?? '') && GUIDES[id], code = customId.split(':')[2];
+  if (!g) throw new UserError('That guide is gone. Pick another one.');
+  return {
+    embeds: [{ title: `${g.label} for beginners`, description: g.intro, color: 0xffc91f, fields: g.parts.map(([name, value]) => ({ name, value })), footer: { text: 'Provided by RoSchool, refined for DevLounge' } }],
+    components: [menu(`rs:next:${code}`, 'Pick a topic', GUIDES, id), row(press('More Courses', `rs:join:${code}`))], allowed_mentions: { parse: [] },
   };
 }
 /** The private answer to Join Ceazy and More Courses. Discord shows the invite as a card with its own join button. */
