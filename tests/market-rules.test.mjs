@@ -33,7 +33,7 @@ test('/panel posts the rules with a menu and website buttons, for administrators
 test('Post a listing answers privately with a link to each form', async () => {
   const t = await setup(), { res, reply } = await press(t, 'other', 'mr:post');
   assert.deepEqual(res, { type: 5, data: { flags: 64 } });
-  assert.deepEqual(reply.components[0].components.map(b => b.url), ['https://devlounge.cc/marketplace/new/lfd', 'https://devlounge.cc/marketplace/new/fh']);
+  assert.deepEqual(reply.components[0].components.map(b => b.url), ['https://devlounge.cc/marketplace/new/lfd', 'https://devlounge.cc/marketplace/new/fh', 'https://devlounge.cc/marketplace/mine']);
 });
 
 test('a topic opens privately, and the next pick changes that message in place', async () => {
