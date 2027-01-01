@@ -1,22 +1,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
 import { createLogConnection } from '../src/log-connection.mjs';
 import { pack, toEmbed, madeAt } from '../src/log-cards.mjs';
 import { setup, USERS, GUILD, PNG } from './harness.mjs';
 
 const LOG = '700000000000000001', CHAT = '700000000000000002', VC1 = '700000000000000003', VC2 = '700000000000000004', FORUM = '700000000000000005', STAFFCAT = '700000000000000006', SECRET = '700000000000000007', ME = '900000000000000002';
+const BANNER = readFileSync(new URL('../assets/member-goal.gif', import.meta.url));
 const ADMIN_VIEW = String(1024 | 128);
 const snow = ms => String(BigInt(ms - 1420070400000) << 22n);
 
 /** The live connection with Discord's side played by the test. */
 function live({ env = {}, intentsOff = false } = {}) {
   let t = Date.UTC(2026, 11, 25, 12);
-  const db = new DatabaseSync(':memory:'), sockets = [], posts = [], clock = { get now() { return t; } }, status = { code: 200 };
+  const db = new DatabaseSync(':memory:'), sockets = [], posts = [], banners = [], clock = { get now() { return t; } }, status = { code: 200 };
   const store = { alarm: null, sql: { exec: (q, ...a) => { const s = db.prepare(q); const r = /^\s*(SELECT)/i.test(q) ? s.all(...a) : (s.run(...a), []); return { toArray: () => r }; } },
     setAlarm: async at => { store.alarm = at; }, transactionSync: f => { db.exec('BEGIN'); try { const r = f(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } } };
   const open = async url => { const on = {}, ws = { url, sent: [], closedWith: null, addEventListener: (n, f) => { on[n] = f; }, send: x => ws.sent.push(JSON.parse(x)), close: c => { ws.closedWith = c; }, emit: (n, e) => on[n]?.(e) }; sockets.push(ws); return ws; };
-  const fetcher = async (url, init) => { if (status.code !== 200) return Response.json({ message: 'no' }, { status: status.code }); posts.push({ url, body: JSON.parse(init.body) }); return Response.json({ id: '1' }); };
+  const fetcher = async (url, init) => {
+    if (url.endsWith('/member-goal.gif')) return new Response(BANNER);
+    if (init.method === 'DELETE') { posts.push({ url, method: 'DELETE' }); return new Response(null, { status: 204 }); }
+    if (init.body instanceof FormData) {
+      if (status.goal) return Response.json({ code: status.goal }, { status: status.goal === 50013 ? 403 : 404 });
+      banners.push({ url, method: init.method, body: JSON.parse(init.body.get('payload_json')), file: new Uint8Array(await init.body.get('files[0]').arrayBuffer()) });
+      return Response.json({ id: String(900 + banners.length) });
+    }
+    if (status.code !== 200) return Response.json({ message: 'no' }, { status: status.code }); posts.push({ url, body: JSON.parse(init.body) }); return Response.json({ id: '1' }); };
   const Class = createLogConnection({ open, fetcher, now: () => t, sleep: async () => {} });
   const make = () => new Class({ storage: store }, { DISCORD_BOT_TOKEN: 'secret-token', DISCORD_GUILD_ID: GUILD, LOG_CHANNEL_ID: LOG, ...env });
   let o = make(), seq = 0;
@@ -38,7 +48,7 @@ function live({ env = {}, intentsOff = false } = {}) {
     await event('GUILD_MEMBERS_CHUNK', { members: list, chunk_index: 0, chunk_count: 1 });
   };
   const begin = async (g, list) => { await o.fetch(new Request('https://log/')); await ready(g, list); await pass(5000); posts.length = 0; };
-  return { event, raw, pass, cards, posts, sockets, ws, member, guild, ready, begin, people, status, store, clock, db, flush, get o() { return o; }, wake: () => o.fetch(new Request('https://log/')).then(r => r.json()),
+  return { event, raw, pass, cards, posts, banners, goal: body => o.fetch(new Request('https://log/', { method: 'POST', body: JSON.stringify({ goal: body }) })).then(r => r.json()), sockets, ws, member, guild, ready, begin, people, status, store, clock, db, flush, get o() { return o; }, wake: () => o.fetch(new Request('https://log/')).then(r => r.json()),
     feed: (entries, cursors) => o.fetch(new Request('https://log/', { method: 'POST', body: JSON.stringify({ entries, cursors }) })), evict: () => { o = make(); }, resetSeq: () => { seq = 0; } };
 }
 const say = (id, text, who = 'troll', extra = {}) => ({ id, channel_id: CHAT, content: text, author: { id: USERS[who][0], username: USERS[who][1], avatar: null }, attachments: [], ...extra });
@@ -275,4 +285,75 @@ test('website events and the DevLounge bot’s own actions, without reports abou
   assert.equal(got.find(e => e.title === 'Listing reported').by, undefined, 'who reported it stays private');
   assert.match(got.find(e => e.title === 'Listing approved').text, /marketplace\/p\/MK-1/);
   const warn = got.find(e => e.title === 'Member warned'); assert.equal(warn.reason, 'being rude'); assert.match(warn.text, /modlogs/);
+});
+
+const GOAL = '700000000000000011', MAIN = '700000000000000012', goalEnv = { PANEL_IMAGES_URL: 'https://example.com/a', GOAL_CHAT_CHANNEL_ID: MAIN };
+const title = b => b.body.embeds[0].title, alt = b => b.body.attachments[0].description;
+const joins = async (l, n, from = 0) => { for (let i = 0; i < n; i++) await l.event('GUILD_MEMBER_ADD', l.member(String(800000000000000000n + BigInt(from + i)), `p${from + i}`)); };
+
+test('the member goal is posted, follows joins and leaves, and puts busy moments together', async () => {
+  const l = live({ env: goalEnv });
+  assert.match((await l.goal({ goal: 10, here: GOAL })).error, /still counting/);
+  await l.begin(); // two people
+  assert.match((await l.goal({ goal: 2, here: GOAL })).error, /already have \*\*2\*\*/);
+  assert.deepEqual(await l.goal({ goal: 10, here: GOAL }), { count: 2, goal: 10, channel: GOAL, posted: true });
+  assert.ok(l.banners[0].method === 'POST' && l.banners[0].url.endsWith(`/channels/${GOAL}/messages`));
+  assert.deepEqual([title(l.banners[0]), alt(l.banners[0])], ['Road to 10 members', '2 members. The goal is 10.']);
+  await l.pass(60_000);
+  assert.equal(l.banners.length, 1, 'nothing changed, so nothing is sent');
+  await joins(l, 1); await l.pass(3000);
+  assert.equal(alt(l.banners[1]), '3 members. The goal is 10.');
+  assert.ok(l.banners[1].method === 'PATCH' && l.banners[1].url.endsWith(`/channels/${GOAL}/messages/901`));
+  await joins(l, 4, 1); await l.pass(5000);
+  assert.equal(l.banners.length, 2, 'not more than once every ten seconds');
+  await l.pass(8000);
+  assert.deepEqual([l.banners.length, alt(l.banners[2])], [3, '7 members. The goal is 10.']);
+  await l.event('GUILD_MEMBER_REMOVE', { user: { id: '800000000000000000', username: 'p0', avatar: null } });
+  await l.pass(15_000);
+  assert.equal(alt(l.banners[3]), '6 members. The goal is 10.');
+  l.evict(); await l.wake(); await l.pass(1000); // a deploy
+  assert.equal(l.banners.length, 4);
+});
+
+test('the member goal can be changed and moved, and a reached goal is celebrated once', async () => {
+  const l = live({ env: goalEnv }); await l.begin(); await l.goal({ goal: 4, here: GOAL });
+  assert.deepEqual(await l.goal({ goal: 5, here: CHAT }), { count: 2, goal: 5, channel: GOAL }, 'changing it elsewhere doesn’t move it');
+  assert.deepEqual([l.banners[1].method, title(l.banners[1])], ['PATCH', 'Road to 5 members']);
+  assert.deepEqual(await l.goal({ goal: 5, here: GOAL, to: CHAT }), { count: 2, goal: 5, channel: CHAT, posted: true });
+  assert.ok(l.posts.at(-1).method === 'DELETE' && l.posts.at(-1).url.endsWith(`/${GOAL}/messages/901`), 'the old one is taken away');
+  await joins(l, 3); await l.pass(15_000);
+  assert.equal(title(l.banners.at(-1)), 'Road to 100 members');
+  const party = () => l.posts.filter(p => p.url.includes(MAIN));
+  assert.match(party()[0].body.content, /reached 5 members[\s\S]*Next stop: \*\*100\*\*/);
+  await l.event('GUILD_MEMBER_REMOVE', { user: { id: '800000000000000000', username: 'p0', avatar: null } });
+  await l.pass(15_000); await joins(l, 1); await l.pass(15_000);
+  assert.equal(party().length, 1);
+  assert.equal(title(l.banners.at(-1)), 'Road to 100 members');
+});
+
+test('a deleted member goal is forgotten, and posted again when someone asks', async () => {
+  const l = live({ env: goalEnv }); await l.begin(); await l.goal({ goal: 10, here: GOAL });
+  l.status.goal = 50013; await joins(l, 1); await l.pass(15_000); l.status.goal = null; // no permission for a while
+  await l.pass(310_000);
+  assert.equal(alt(l.banners.at(-1)), '3 members. The goal is 10.');
+  l.status.goal = 10008; await joins(l, 1, 5); await l.pass(15_000); l.status.goal = null;
+  const before = l.banners.length;
+  await joins(l, 1, 6); await l.pass(120_000);
+  assert.equal(l.banners.length, before);
+  assert.equal((await l.goal({ goal: 20, here: GOAL })).posted, true);
+  l.status.goal = 50013;
+  assert.match((await l.goal({ goal: 20, here: GOAL, to: CHAT })).error, /can’t post there/);
+});
+
+test('the banner is a whole GIF with the right numbers, and only the left side changes', async () => {
+  const { readBanner, drawGoal } = await import('../src/goal-card.mjs'), { goalAfter, MOST } = await import('../src/goal.mjs');
+  const blank = readBanner(new Uint8Array(BANNER)), draw = (c, g) => readBanner(drawGoal(blank, c, g));
+  for (const [c, g] of [[0, 100], [1124, 1250], [1249, 1250], [99_998, MOST]]) {
+    const b = draw(c, g);
+    assert.equal(b.pixels.length, 960 * 320);
+    assert.deepEqual(b.tail, blank.tail);
+    assert.ok(b.pixels.every((p, i) => p === blank.pixels[i] || (i % 960 >= 60 && i % 960 < 690)), `${c}`);
+  }
+  assert.notDeepEqual(draw(1124, 1250).pixels, draw(1125, 1250).pixels);
+  assert.deepEqual([7, 100, 1124, 1250, 5000, 12_480].map(goalAfter), [100, 200, 1250, 1500, 5500, 13_000]);
 });

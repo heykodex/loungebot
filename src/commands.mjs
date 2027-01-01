@@ -8,6 +8,7 @@ import { rankCommand, leaderboardCommand, turnPage } from './levels.mjs';
 import { raidCommand, raidButton } from './raids.mjs';
 import { marketPost, marketTopic } from './market-rules.mjs';
 import { PANELS, postPanel, sendPanel, verifyPanel, infoTopic, scamTopic, guideTopic, partnerInvite } from './panels.mjs';
+import { MOST } from './goal.mjs';
 import { ticketPicker } from './tickets.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
@@ -61,6 +62,8 @@ export const COMMANDS = [
     options: [opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] })] },
   { name: 'panel', description: 'Post one of the server’s fixed messages (administrators)', default_member_permissions: '8',
     options: [opt(STRING, 'message', 'Which message', true, { choices: Object.entries(PANELS).map(([value, p]) => ({ name: p.name, value })) }), opt(CHANNEL, 'channel', 'Where to post it. Defaults to this channel', false, { channel_types: [0, 5] }), opt(STRING, 'invite', 'Only for Ceazy and RoSchool: the invite link to their server', false, { max_length: 200 })] },
+  { name: 'goal', description: 'Post the live member goal, or change the goal (administrators)', default_member_permissions: '8',
+    options: [opt(INTEGER, 'members', 'How many members you want to reach', true, { min_value: 2, max_value: MOST }), opt(CHANNEL, 'channel', 'Where to post it, or move it to. Defaults to where it is, or this channel', false, { channel_types: [0, 5] })] },
   { name: 'view', description: 'View staff-only information', options: [
     { type: SUB, name: 'alts', description: 'See a member’s alt accounts and linked Roblox account', options: [opt(USER, 'user', 'Member', true)] },
   ] },
@@ -260,6 +263,14 @@ export async function runCommand(ctx, interaction) {
   if (name === 'panel') {
     if (!isAdministrator(interaction.member)) throw new UserError('Only administrators can post these messages.');
     return postPanel(ctx, o.message, o.channel ?? interaction.channel_id, { invite: o.invite });
+  }
+  if (name === 'goal') {
+    if (!isAdministrator(interaction.member)) throw new UserError('Only administrators can change the member goal.');
+    if (!ctx.live) throw new UserError('The live connection is off, so I can’t count members.');
+    const r = await (await ctx.live().fetch('https://log.internal/', { method: 'POST', body: JSON.stringify({ goal: { goal: o.members, here: interaction.channel_id, to: o.channel } }) })).json();
+    if (r.error) throw new UserError(r.error);
+    const many = Number(r.goal).toLocaleString('en-US');
+    return simple(r.posted ? 'Member goal posted' : 'Goal changed', `The goal is **${many}** members, in <#${r.channel}>.${r.late ? ' The picture couldn’t be changed yet. I’ll try again in a minute.' : r.posted ? ' Use `/goal` again to change it.' : ''}`, COLORS.ok);
   }
   if (name === 'view') {
     const sub = interaction.data.options[0];

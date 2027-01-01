@@ -6,7 +6,7 @@ export const ABOUT = `The bot of DevLounge, a community for Roblox developers.
 
 • Type a Hiring or For Hire listing, checked before it’s posted
 • Find a match, show your work, earn skill roles
-• Coming soon: DevLounge Network. One post, many servers
+• DevLounge Network: one post, many servers
 
 https://devlounge.cc`;
 const asset = name => `data:image/${name.split('.').pop()};base64,${readFileSync(new URL(`../assets/${name}`, import.meta.url)).toString('base64')}`;

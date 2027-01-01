@@ -35,6 +35,7 @@ export function createApp({ createClient, fetcher = (...a) => fetch(...a), now =
     };
     const discord = createDiscord({ token: env.DISCORD_BOT_TOKEN, fetcher: counted, sleep });
     return {
+      live: env.LOG ? () => env.LOG.get(env.LOG.idFromName('main')) : null, // the connection that stays open
       config, discord, db, fetch: counted, now, clock, sleep, requests: () => requests, requestLimit: Math.max(50, Number(env.REQUEST_LIMIT) || 0),
       staffLog: async text => {
         console.warn(text);

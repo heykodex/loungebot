@@ -28,6 +28,8 @@
     // Off: the DevLounge Network bot handles listings typed in Hiring and For Hire now, and two bots must not answer the same message.
     // The log leaves those two channels out above. To turn it back on, move both IDs here: see docs/MARKET.md.
     "TYPED_LISTING_CHANNEL_IDS": "",
+    // Where the DevLounge bot celebrates when the member goal is reached. Post the goal with /goal.
+    "GOAL_CHAT_CHANNEL_ID": "1583576043644522587",
     "RAID_ALERT_CHANNEL_ID": "1585686119566151872",
     "WELCOME_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif"
   },
