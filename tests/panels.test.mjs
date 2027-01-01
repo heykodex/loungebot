@@ -24,13 +24,20 @@ test('/panel posts every message within Discord’s limits, for administrators o
   assert.equal(await panel(t, 'info', '0'), undefined);
   for (const id of Object.keys(PANELS)) {
     const post = await panel(t, id), [e] = post.embeds;
-    assert.match(e.image.url, /^https:\/\/example\.com\/a\/[a-z-]+\.gif$/);
+    assert.match(e.image.url, /^attachment:\/\/[a-z-]+\.gif$/);
+    const up = t.discord.uploads.at(-1); // the banner itself goes with the message
+    assert.ok(e.image.url.endsWith(`/${up.name}`) && up.text === `GIF89a /a/${up.name}` && up.type === undefined, id);
     assert.ok(size(e) < 6000 && e.fields.every(f => f.value.length <= 1024), id);
     assert.deepEqual(post.allowed_mentions, { parse: [] });
     assert.ok(post.components.every(r => r.components.length <= 5));
   }
   const info = JSON.stringify(await panel(t, 'info'));
-  assert.ok(info.includes('<#555000000000000077>') && !info.includes('0078') && info.includes('**#general**') && !/certified/i.test(info));
+  t.discord.places.push({ id: '555000000000000080', type: 0, name: '│・chat' }, { id: '555000000000000081', type: 0, name: '🎭・roles' });
+  const full = JSON.stringify(await panel(t, 'info'));
+  assert.ok(full.includes('3. Pick your roles in <#555000000000000081>\\n4. Say hi in <#555000000000000080>'));
+  t.discord.banners = false; // the file can't be read: the message still goes out, with the link
+  assert.equal((await panel(t, 'info')).embeds[0].image.url, 'https://example.com/a/info.gif');
+  assert.ok(info.includes('<#555000000000000077>') && !info.includes('0078') && info.includes('3. Say hi in **#chat**') && !/roles in/.test(info) && !/certified/i.test(info));
 });
 
 test('the Ceazy button answers with our invite, and it only posts with one that keeps working', async () => {

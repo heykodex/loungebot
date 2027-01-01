@@ -23,7 +23,7 @@ test('/verifymessage posts the embed and a link button, for administrators only'
   assert.match(JSON.stringify(ok), /555000000000000009/);
   const post = t.discord.channel.at(-1);
   assert.match(post.embeds[0].title, /Verify your account/);
-  assert.equal(post.embeds[0].image.url, 'https://example.com/a/verify.gif');
+  assert.equal(post.embeds[0].image.url, 'attachment://verify.gif');
   assert.match(JSON.stringify(post.embeds[0]), /Bloxlink.*IP address.*devlounge\.cc\/privacy\)/, 'says what is collected');
   const button = post.components[0].components[0];
   assert.equal(button.style, 5);

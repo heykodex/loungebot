@@ -7,7 +7,7 @@ import { giveawayCommand, giveawayButton } from './giveaways.mjs';
 import { rankCommand, leaderboardCommand, turnPage } from './levels.mjs';
 import { raidCommand, raidButton } from './raids.mjs';
 import { marketPost, marketTopic } from './market-rules.mjs';
-import { PANELS, postPanel, verifyPanel, infoTopic, scamTopic, partnerInvite } from './panels.mjs';
+import { PANELS, postPanel, sendPanel, verifyPanel, infoTopic, scamTopic, partnerInvite } from './panels.mjs';
 import { ticketPicker } from './tickets.mjs';
 import { COLORS, ACTION_LABEL, escapeMd, clip, simple, confirmation } from './embeds.mjs';
 
@@ -191,7 +191,7 @@ async function staffCommand(ctx, actor, interaction) {
 async function verifyMessage(ctx, interaction, o) {
   if (!isAdministrator(interaction.member)) throw new UserError('Only administrators can post the verification message.');
   const channel = o.channel ?? interaction.channel_id;
-  await ctx.discord.send(channel, { ...verifyPanel(ctx), allowed_mentions: { parse: [] } });
+  await sendPanel(ctx, channel, verifyPanel(ctx));
   return simple('Verification message posted', `Posted in <#${channel}>. You can delete the old one now.`, COLORS.ok);
 }
 

@@ -24,7 +24,7 @@ test('/panel posts the rules with a menu and website buttons, for administrators
 
   assert.match(await command(t, 'boss', '8'), new RegExp(HERE));
   const post = t.discord.channel.at(-1), [menu, buttons] = post.components;
-  assert.equal(post.embeds[0].image.url, `${IMAGES}/market-rules.gif`);
+  assert.equal(post.embeds[0].image.url, 'attachment://market-rules.gif');
   assert.deepEqual(menu.components[0].options.map(o => o.value), Object.keys(TOPICS));
   assert.deepEqual(buttons.components.map(b => b.custom_id ?? b.url), ['mr:post', 'https://devlounge.cc/marketplace/rules']);
   assert.deepEqual(post.allowed_mentions, { parse: [] });
