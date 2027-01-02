@@ -7,7 +7,7 @@ import { pack, toEmbed, madeAt } from '../src/log-cards.mjs';
 import { setup, USERS, GUILD, PNG } from './harness.mjs';
 
 const LOG = '700000000000000001', CHAT = '700000000000000002', VC1 = '700000000000000003', VC2 = '700000000000000004', FORUM = '700000000000000005', STAFFCAT = '700000000000000006', SECRET = '700000000000000007', ME = '900000000000000002';
-const BANNER = readFileSync(new URL('../assets/wall/member-goal.gif', import.meta.url));
+const BANNER = readFileSync(new URL('../assets/wall-2/member-goal.gif', import.meta.url));
 const ADMIN_VIEW = String(1024 | 128);
 const snow = ms => String(BigInt(ms - 1420070400000) << 22n);
 

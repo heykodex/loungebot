@@ -71,4 +71,4 @@ test('a banner that can’t be loaded is tried again, not replaced with nothing'
   assert.equal(edits().length, FILES.length);
 });
 
-test('every banner exists', () => { for (const f of [...FILES, 'boost', 'welcome', 'member-goal']) assert.ok(existsSync(new URL(`../assets/wall/${f}.gif`, import.meta.url)), f); });
+test('every banner exists', () => { for (const f of [...FILES.map(f => `wall-2/${f}`), 'wall-2/member-goal', 'wall/boost', 'wall/welcome']) assert.ok(existsSync(new URL(`../assets/${f}.gif`, import.meta.url)), f); });
