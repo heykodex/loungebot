@@ -88,8 +88,8 @@ export async function setup() {
       return reply({ id: '1' });
     }
     if ((m = path.match(/^\/channels\/(\d+)\/messages$/)) && method === 'GET') { // like Discord: the oldest ones after `after`, newest first
-      const after = BigInt(target.searchParams.get('after')), limit = Number(target.searchParams.get('limit'));
-      return reply((discord.written.get(m[1]) ?? []).filter(x => BigInt(x.id) > after).slice(0, limit).reverse());
+      const after = BigInt(target.searchParams.get('after') ?? 0), limit = Number(target.searchParams.get('limit'));
+      return reply((discord.written.get(m[1]) ?? []).filter(x => BigInt(x.id) > after).slice(...(target.searchParams.has('after') ? [0, limit] : [-limit])).reverse());
     }
     if (method === 'DELETE' || path.endsWith('/bulk-delete')) return reply(null, 204);
     if (path.startsWith('/channels/')) {

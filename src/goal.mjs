@@ -6,6 +6,7 @@
  */
 import { createDiscord, DiscordError } from './discord.mjs';
 import { readBanner, drawGoal } from './goal-card.mjs';
+import { LOOK } from './util.mjs';
 
 export const MOST = 99_999; // what fits on the banner
 const SOON = 1500, BETWEEN = 10_000, NAME = 'member-goal.gif', BLUE = 0x0a9bff;
@@ -47,15 +48,16 @@ export function createGoal(log, { env, fetcher, now, sleep }) {
     }
     return { name: NAME, data: new Blob([drawGoal(banner, people, goal)], { type: 'image/gif' }) };
   }
-  const waiting = g => g && (g.cheer || (count() != null && (g.shown?.count !== count() || g.shown.goal !== g.goal)));
+  const old = (g, people) => g.shown?.count !== people || g.shown.goal !== g.goal || g.shown.look !== LOOK;
+  const waiting = g => g && (g.cheer || (count() != null && old(g, count())));
 
   async function update() {
     const people = count();
     let g = read();
     if (people != null && people >= g.goal) { save({ goal: goalAfter(people), cheer: g.goal }); g = read(); } // saved first, so it's celebrated once
-    if (people != null && (g.shown?.count !== people || g.shown.goal !== g.goal)) {
+    if (people != null && old(g, people)) {
       await discord.editMessage(g.channel, g.message, message(people, g.goal), await picture(people, g.goal));
-      save({ shown: { count: people, goal: g.goal }, at: now() + BETWEEN });
+      save({ shown: { count: people, goal: g.goal, look: LOOK }, at: now() + BETWEEN });
     }
     if (g.cheer) {
       save({ cheer: null });
@@ -99,7 +101,7 @@ export function createGoal(log, { env, fetcher, now, sleep }) {
       const channel = to ?? here;
       try {
         const sent = await discord.send(channel, message(people, goal), await picture(people, goal));
-        log.set('goal', { channel, message: sent.id, goal, shown: { count: people, goal }, at: now() + BETWEEN });
+        log.set('goal', { channel, message: sent.id, goal, shown: { count: people, goal, look: LOOK }, at: now() + BETWEEN });
       } catch (e) {
         console.error('goal', e.message);
         return { error: e instanceof DiscordError ? 'I can’t post there. Check that I can **View Channel**, **Send Messages**, **Embed Links** and **Attach Files** in that channel.' : 'I couldn’t load the banner. Try again in a minute.' };

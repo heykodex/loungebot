@@ -182,10 +182,15 @@ export const PANELS = {
 };
 /** Posts a message with its banner uploaded. From a link, Discord sometimes leaves the picture out without saying so. If the file can't be read, the link is still there. */
 export async function sendPanel(ctx, channel, payload) {
+  const [body, file] = await upload(ctx, payload);
+  await ctx.discord.send(channel, body, file);
+}
+/** The message with its banner as a file, and that file. */
+export async function upload(ctx, payload) {
   const link = payload.embeds[0].image?.url, res = link && await ctx.fetch(link).catch(() => null), data = res?.ok && await res.blob().catch(() => null);
   const name = link?.split('/').pop(), file = data ? { name, data } : undefined, [first, ...rest] = payload.embeds;
   if (link && !file) console.error('banner not loaded', link, res?.status);
-  await ctx.discord.send(channel, { ...payload, ...(file && { embeds: [{ ...first, image: { url: `attachment://${name}` } }, ...rest] }), allowed_mentions: { parse: [] } }, file);
+  return [{ ...payload, ...(file && { embeds: [{ ...first, image: { url: `attachment://${name}` } }, ...rest] }), allowed_mentions: { parse: [] } }, file];
 }
 export async function postPanel(ctx, id, channel, options = {}) {
   if (!Object.hasOwn(PANELS, id ?? '')) throw new UserError('Pick which message to post.');

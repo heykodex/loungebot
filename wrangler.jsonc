@@ -14,14 +14,14 @@
     // Levels, welcome messages and raid protection: see docs/LEVELS.md. Remove a line to turn that part off.
     "LEVELS": "on",
     "LEVEL_ROLES": "5:1585638672609575053,10:1585638634474963014,20:1585638488122851328,35:1585638426621771846,50:1585638320539439134,60:1585638136552230922",
-    "LEVEL_CARDS_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/levels",
+    "LEVEL_CARDS_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/wall/levels",
     "WELCOME_CHANNEL_ID": "1583573808235814942",
     "WELCOME_START_CHANNEL_ID": "1583573907297017977",
     "BOOST_CHANNEL_ID": "1583575906482655455",
-    "BOOST_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/boost.gif",
+    "BOOST_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/wall/boost.gif",
     "SHOWCASE_CHANNEL_ID": "1583575330944323775",
     // Where the banners on the /panel messages are.
-    "PANEL_IMAGES_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets",
+    "PANEL_IMAGES_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/wall",
     // The server log: see docs/LOG.md. Remove the channel to turn it off. LOG_IGNORE_CHANNEL_IDS: channels or categories to leave out.
     "LOG_CHANNEL_ID": "1586090456234852352",
     "LOG_IGNORE_CHANNEL_IDS": "1586270243989495919,1586361318011699331",
@@ -31,7 +31,7 @@
     // Where the DevLounge bot celebrates when the member goal is reached. Post the goal with /goal.
     "GOAL_CHAT_CHANNEL_ID": "1583576043644522587",
     "RAID_ALERT_CHANNEL_ID": "1585686119566151872",
-    "WELCOME_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/welcome.gif"
+    "WELCOME_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/wall/welcome.gif"
   },
   "keep_vars": true,
   // The live connection to Discord that writes the server log. "immediate": it takes new code right away. Otherwise Cloudflare lets it
