@@ -5,6 +5,7 @@
  *
  * Everything counts requests: the free plan stops a run after 50. Whatever doesn't fit waits for the next minute.
  */
+import { refreshPanels } from './refresh.mjs';
 import { giveLevelRoles, checkWhoLeft, congratulate, giveXp } from './level-watch.mjs';
 import { createRaidWatch } from './raid-watch.mjs';
 
@@ -43,7 +44,7 @@ export async function watch(ctx, { settings, problems }) {
   const row = await db.one('UPDATE watch_state SET busy_until=? WHERE id=1 AND busy_until<=? RETURNING data', [now + BUSY_FOR, now]);
   if (!row) return; // the last run is still going
   const before = JSON.parse(row.data);
-  const state = { behind: {}, recent: {}, welcomes: [], welcomed: {}, warned: {}, raids: {}, read: [], ups: [], stars: [], ...before };
+  const state = { behind: {}, recent: {}, welcomes: [], welcomed: {}, warned: {}, raids: {}, read: [], ups: [], stars: [], panels: {}, ...before };
   let saved = false;
   // Two requests are always kept: one to save at the end, and one for a warning.
   const room = () => (ctx.clock() - started > RUN_FOR ? 0 : settings.requestLimit - 2 - ctx.requests());
@@ -83,6 +84,7 @@ export async function watch(ctx, { settings, problems }) {
       state.ups = await each(state.ups, 2, room, u => congratulate(ctx, u, u.level));
       await checkWhoLeft({ ctx, room });
     }
+    await refreshPanels({ ctx, state: state.panels, room }).catch(e => console.error('panels', e.stack ?? e.message));
   } finally {
     // If it broke before anything was saved, the next run starts from the same place again.
     const data = saved ? state : { ...before, server: state.server, warned: state.warned };

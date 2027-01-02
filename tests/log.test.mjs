@@ -7,7 +7,7 @@ import { pack, toEmbed, madeAt } from '../src/log-cards.mjs';
 import { setup, USERS, GUILD, PNG } from './harness.mjs';
 
 const LOG = '700000000000000001', CHAT = '700000000000000002', VC1 = '700000000000000003', VC2 = '700000000000000004', FORUM = '700000000000000005', STAFFCAT = '700000000000000006', SECRET = '700000000000000007', ME = '900000000000000002';
-const BANNER = readFileSync(new URL('../assets/member-goal.gif', import.meta.url));
+const BANNER = readFileSync(new URL('../assets/wall/member-goal.gif', import.meta.url));
 const ADMIN_VIEW = String(1024 | 128);
 const snow = ms => String(BigInt(ms - 1420070400000) << 22n);
 
@@ -329,6 +329,14 @@ test('the member goal can be changed and moved, and a reached goal is celebrated
   await l.pass(15_000); await joins(l, 1); await l.pass(15_000);
   assert.equal(party().length, 1);
   assert.equal(title(l.banners.at(-1)), 'Road to 100 members');
+});
+
+test('a member goal from before the new banner is drawn again once', async () => {
+  const l = live({ env: goalEnv }); await l.begin(); await l.goal({ goal: 10, here: GOAL }); await l.pass(15_000);
+  const n = l.banners.length, { shown, ...rest } = l.o.get('goal');
+  l.o.set('goal', { ...rest, shown: { count: shown.count, goal: shown.goal } });
+  await l.pass(60_000); assert.equal(l.banners.length, n + 1);
+  await l.pass(60_000); assert.equal(l.banners.length, n + 1);
 });
 
 test('a deleted member goal is forgotten, and posted again when someone asks', async () => {

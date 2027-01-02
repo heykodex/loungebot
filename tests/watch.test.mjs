@@ -449,7 +449,7 @@ test('ready-made cards: every one the bot can ask for exists', async () => {
     assert.match(levelUpCard({ levelCards: 'x' }, level), /up-/); seen.push(levelUpCard({ levelCards: 'x' }, level));
   }
   for (const level of [0, 100]) seen.push(levelUpCard({ levelCards: 'x' }, level));
-  for (const url of seen) assert.ok(existsSync(new URL(`../assets/levels/${url.split('/').at(-1)}`, import.meta.url)), url);
+  for (const url of seen) assert.ok(existsSync(new URL(`../assets/wall/levels/${url.split('/').at(-1)}`, import.meta.url)), url);
   await w.setXp(xpFor(101));
   const [high] = (await t.command('other', 'rank')).embeds;
   assert.deepEqual([high.title, high.image], ['Level 101', undefined]);

@@ -46,6 +46,7 @@ export function createDiscord({ token, fetcher, sleep = ms => new Promise(r => s
     getChannels: guild => call('GET', `/guilds/${guild}/channels`),
     getActiveThreads: guild => call('GET', `/guilds/${guild}/threads/active`),
     getMessages: (channel, after, limit) => call('GET', `/channels/${channel}/messages?after=${after}&limit=${limit}`),
+    getLatest: (channel, limit) => call('GET', `/channels/${channel}/messages?limit=${limit}`),
     /** Discord's bulk delete needs at least two messages. */
     deleteMessages: (channel, ids) => (ids.length === 1 ? call('DELETE', `/channels/${channel}/messages/${ids[0]}`) : call('POST', `/channels/${channel}/messages/bulk-delete`, { body: { messages: ids } })),
     addRole: (guild, user, role, reason) => call('PUT', `/guilds/${guild}/members/${user}/roles/${role}`, { reason }),
