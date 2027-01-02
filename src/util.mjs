@@ -19,4 +19,4 @@ export const modlogUrl = (config, id) => `${config.siteUrl}/modlogs/${id}`;
 export const inviteCode = input => String(input ?? '').trim().match(/^<?(?:https?:\/\/)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com\/invite)\/([\w-]{2,100})\/?(?:\?\S*)?>?$/i)?.[1];
 
 /** What the banners look like now. Change it with new banners, and the bot puts them on its posted panels and member goal. */
-export const LOOK = 'wall';
+export const LOOK = 'wall-2';

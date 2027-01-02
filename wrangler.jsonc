@@ -21,7 +21,7 @@
     "BOOST_IMAGE_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/wall/boost.gif",
     "SHOWCASE_CHANNEL_ID": "1583575330944323775",
     // Where the banners on the /panel messages are.
-    "PANEL_IMAGES_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/wall",
+    "PANEL_IMAGES_URL": "https://raw.githubusercontent.com/heykodex/loungebot/main/assets/wall-2",
     // The server log: see docs/LOG.md. Remove the channel to turn it off. LOG_IGNORE_CHANNEL_IDS: channels or categories to leave out.
     "LOG_CHANNEL_ID": "1586090456234852352",
     "LOG_IGNORE_CHANNEL_IDS": "1586270243989495919,1586361318011699331",
